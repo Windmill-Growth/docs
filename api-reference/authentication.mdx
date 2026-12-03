@@ -42,6 +42,8 @@ A scope authorizes a capability; it does not imply that every capability is a RE
 | `sync:read` | Read synchronization and qualification status. |
 | `agent:read` | Read discovery status, capacity, runs, and candidates. |
 | `agent:run` | Run discovery and supported campaign, outreach, inbox, memory, and workspace-setting actions. |
+| `campaigns:write` | Build campaign drafts: create, change, test, and delete a draft, and turn a campaign off. It never launches a campaign. |
+| `campaigns:send` | Run a launched campaign: send a confirmed one-off message, reply and handle inbox conversations, handle lead drafts, and add leads to the campaign. |
 | `post_qualification:manage` | Request qualification of a specific post. |
 | `audience_analytics:read` | Read aggregate audience analytics. |
 | `audience_analytics:request` | Request audience discovery. |

@@ -676,6 +676,494 @@ paths:
           $ref: '#/components/responses/DataObject'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /customer/lists:
+    get:
+      tags: [Customer REST]
+      summary: List lead lists.
+      description: "Scope `leads:read`. Returns every lead list with its lead count and the campaigns it feeds. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:read]
+      responses:
+        '200':
+          description: Lead lists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadListList'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags: [Customer REST]
+      summary: Create a lead list (idempotent by name).
+      description: "Scope `leads:manage`. Acts as the member who created the key. Returns 201 with `created: true` for a new list, 200 with `created: false` when a list of that name exists. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLeadListRequest'
+      responses:
+        '201':
+          description: List created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateLeadListResponse'
+        '200':
+          description: A list of that name already exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateLeadListResponse'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/UpgradeRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ValidationFailed'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /customer/lists/{listId}/people:
+    get:
+      tags: [Customer REST]
+      summary: List people in a lead list.
+      description: "Scope `leads:read`. Cursor page, `limit` at most 100. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:read]
+      parameters:
+        - $ref: '#/components/parameters/ListIdPath'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: People page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadListPeoplePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags: [Customer REST]
+      summary: Push people into a lead list.
+      description: "Scope `leads:manage`. Acts as the member who created the key. Each person needs `linkedinUrl` or `linkedinMemberId`. Handled in the request and always answers 200 with per-person outcomes and a summary, the same shape for both `qualify` values. `qualify: true` (default, at most 25 people) adds each new person as a manual add: scored against the ICP, must clear the 50% lead bar, and uses pipeline capacity. `qualify: false` (at most 100 people) adds them as imported leads that are never scored and never use pipeline capacity. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:manage]
+      parameters:
+        - $ref: '#/components/parameters/ListIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushLeadListPeopleRequest'
+      responses:
+        '200':
+          description: Per-person outcomes and summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushLeadListPeopleResponse'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/UpgradeRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ValidationFailed'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /customer/lists/{listId}/people/remove:
+    post:
+      tags: [Customer REST]
+      summary: Remove people from a lead list.
+      description: "Scope `leads:manage`. Acts as the member who created the key. At most 100 people. Removes membership only; the leads stay. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:manage]
+      parameters:
+        - $ref: '#/components/parameters/ListIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoveLeadListPeopleRequest'
+      responses:
+        '200':
+          description: Per-person outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoveLeadListPeopleResponse'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/UpgradeRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ValidationFailed'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /customer/campaigns:
+    get:
+      tags: [Customer REST]
+      summary: List campaigns.
+      description: "Scope `leads:read`. Read-only: the API never creates, changes or launches a campaign or ties a list to one; a member does that in the campaign builder. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:read]
+      responses:
+        '200':
+          description: Campaigns.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerCampaignList'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /customer/blocklist/people:
+    get:
+      tags: [Customer REST]
+      summary: List the people blocklist.
+      description: "Scope `leads:read`. Offset page, `limit` at most 100, optional `query`. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:read]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/BlocklistQuery'
+      responses:
+        '200':
+          description: Blocklist page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlocklistPeoplePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags: [Customer REST]
+      summary: Add to the people blocklist.
+      description: "Scope `leads:manage`. Acts as the member who created the key. At most 300 entries; per-entry outcome. Blocklisted people are hidden everywhere. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlocklistPeopleRequest'
+      responses:
+        '200':
+          description: Per-entry outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExclusionAddResponse'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/UpgradeRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ValidationFailed'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /customer/blocklist/people/remove:
+    post:
+      tags: [Customer REST]
+      summary: Remove from the people blocklist.
+      description: "Scope `leads:manage`. Acts as the member who created the key. At most 300 entries; per-entry outcome. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlocklistPeopleRequest'
+      responses:
+        '200':
+          description: Per-entry outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExclusionRemoveResponse'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/UpgradeRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ValidationFailed'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /customer/blocklist/companies:
+    get:
+      tags: [Customer REST]
+      summary: List the company blocklist.
+      description: "Scope `leads:read`. Offset page, `limit` at most 100, optional `query`. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:read]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/BlocklistQuery'
+      responses:
+        '200':
+          description: Blocklist page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlocklistCompaniesPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags: [Customer REST]
+      summary: Add to the company blocklist.
+      description: "Scope `leads:manage`. Acts as the member who created the key. At most 300 entries; per-entry outcome. Leads at a blocklisted company domain are hidden everywhere. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlocklistCompaniesRequest'
+      responses:
+        '200':
+          description: Per-entry outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExclusionAddResponse'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/UpgradeRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ValidationFailed'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /customer/blocklist/companies/remove:
+    post:
+      tags: [Customer REST]
+      summary: Remove from the company blocklist.
+      description: "Scope `leads:manage`. Acts as the member who created the key. At most 300 entries; per-entry outcome. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlocklistCompaniesRequest'
+      responses:
+        '200':
+          description: Per-entry outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExclusionRemoveResponse'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/UpgradeRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ValidationFailed'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /customer/do-not-contact:
+    get:
+      tags: [Customer REST]
+      summary: List do-not-contact entries.
+      description: "Scope `leads:read`. Cursor page, `limit` at most 100. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:read]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Do-not-contact page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoNotContactPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags: [Customer REST]
+      summary: Add do-not-contact entries.
+      description: "Scope `leads:manage`. Acts as the member who created the key. At most 300 entries. Adding stops the person's active sequence enrollments; the person stays visible but is never contacted. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DoNotContactRequest'
+      responses:
+        '200':
+          description: Per-entry outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExclusionAddResponse'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/UpgradeRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ValidationFailed'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /customer/do-not-contact/remove:
+    post:
+      tags: [Customer REST]
+      summary: Remove do-not-contact entries.
+      description: "Scope `leads:manage`. Acts as the member who created the key. At most 300 entries; per-entry outcome. While the `customer_api_lead_lists` flag is off for the key's creator, this route returns 404 `not_found`."
+      security:
+        - CustomerApiKey: [leads:manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DoNotContactRequest'
+      responses:
+        '200':
+          description: Per-entry outcomes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExclusionRemoveResponse'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/UpgradeRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientCapability'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ValidationFailed'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /audience-analytics/health:
     get:
       tags: [Ordinal Audience Analytics]
@@ -1061,6 +1549,8 @@ paths:
                             additionalProperties: false
                           annotations:
                             readOnlyHint: true
+                            destructiveHint: false
+                            openWorldHint: false
                           outputSchema:
                             type: object
                             additionalProperties: true
@@ -1073,6 +1563,8 @@ paths:
                             additionalProperties: false
                           annotations:
                             readOnlyHint: true
+                            destructiveHint: false
+                            openWorldHint: false
                           outputSchema:
                             type: object
                             additionalProperties: true
@@ -1085,6 +1577,8 @@ paths:
                             additionalProperties: false
                           annotations:
                             readOnlyHint: true
+                            destructiveHint: false
+                            openWorldHint: false
                           outputSchema:
                             type: object
                             additionalProperties: true
@@ -1112,6 +1606,8 @@ paths:
                             additionalProperties: false
                           annotations:
                             readOnlyHint: true
+                            destructiveHint: false
+                            openWorldHint: false
                           outputSchema:
                             type: object
                             additionalProperties: true
@@ -1317,7 +1813,7 @@ components:
       in: query
       schema:
         type: string
-        enum: [TEAMMATE, COMPETITOR, INFLUENCER, INVESTOR, CUSTOM, TARGET_ACCOUNT, CUSTOMER, PARTNER]
+        enum: [TEAMMATE, COMPETITOR, INFLUENCER, INVESTOR, CUSTOM, TARGET_ACCOUNT, CUSTOMER, PARTNER, OWN_COMPANY]
     ProfileTypesFilter:
       name: profileTypes
       in: query
@@ -1421,6 +1917,25 @@ components:
         type: string
         minLength: 1
         maxLength: 256
+    ListIdPath:
+      name: listId
+      in: path
+      required: true
+      schema:
+        type: string
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    BlocklistQuery:
+      name: query
+      in: query
+      description: Case-insensitive text search.
+      schema:
+        type: string
   responses:
     DataObject:
       description: Data envelope.
@@ -1524,6 +2039,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+    UpgradeRequired:
+      description: The workspace plan does not allow this write (`upgrade_required`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
     RateLimited:
       description: Customer API rate limit exceeded or rate-limit enforcement is temporarily unavailable. Retry after the delay in Retry-After.
       content:
@@ -1531,6 +2052,417 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
   schemas:
+    IdName:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    LeadList:
+      type: object
+      required: [id, name, leadCount, campaigns, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        leadCount:
+          type: integer
+        campaigns:
+          type: array
+          items:
+            $ref: '#/components/schemas/IdName'
+        createdAt:
+          type: string
+          format: date-time
+    LeadListList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadList'
+    CreateLeadListRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+    CreateLeadListResponse:
+      type: object
+      required: [data, created]
+      properties:
+        data:
+          $ref: '#/components/schemas/LeadList'
+        created:
+          type: boolean
+    LeadListPerson:
+      type: object
+      properties:
+        leadId:
+          type: string
+        linkedinUrl:
+          type: string
+          nullable: true
+        linkedinMemberId:
+          type: string
+          nullable: true
+        fullName:
+          type: string
+          nullable: true
+        headline:
+          type: string
+          nullable: true
+        icpMatchPercent:
+          type: integer
+          nullable: true
+        imported:
+          type: boolean
+          description: "True for a lead pushed with `qualify: false` (never scored)."
+        joinedAt:
+          type: string
+          format: date-time
+    LeadListPeoplePage:
+      type: object
+      required: [data, page]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadListPerson'
+        page:
+          $ref: '#/components/schemas/CursorPage'
+    CursorPage:
+      type: object
+      properties:
+        limit:
+          type: integer
+        cursor:
+          type: string
+          nullable: true
+        nextCursor:
+          type: string
+          nullable: true
+    PersonRef:
+      type: object
+      description: Needs `linkedinUrl` or `linkedinMemberId`.
+      properties:
+        linkedinUrl:
+          type: string
+        linkedinMemberId:
+          type: string
+    PushPerson:
+      allOf:
+        - $ref: '#/components/schemas/PersonRef'
+        - type: object
+          properties:
+            firstName:
+              type: string
+            lastName:
+              type: string
+            headline:
+              type: string
+            companyName:
+              type: string
+            companyUrl:
+              type: string
+            position:
+              type: string
+            location:
+              type: string
+            emails:
+              type: array
+              maxItems: 10
+              items:
+                type: string
+    PushLeadListPeopleRequest:
+      type: object
+      required: [people]
+      properties:
+        qualify:
+          type: boolean
+          default: true
+          description: "`true` (default): at most 25 people; each new person is added as a manual add (scored against the ICP, the 50% lead bar, uses pipeline capacity). `false`: at most 100 people, imported leads that are never scored and never use pipeline capacity."
+        people:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: "At most 25 people with `qualify: true`, 100 with `qualify: false`."
+          items:
+            $ref: '#/components/schemas/PushPerson'
+    PushPersonResult:
+      type: object
+      required: [outcome]
+      properties:
+        linkedinUrl:
+          type: string
+          nullable: true
+        linkedinMemberId:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          enum: [ADDED, JOINED, ALREADY_IN_LIST, REFUSED, FAILED]
+        reason:
+          type: string
+          description: "Why a person was refused. With `qualify: true` a person can also be refused with BELOW_LEAD_BAR, CAPACITY_FULL, NO_ACTIVE_ICP or PROFILE_NOT_FOUND, PROFILE_LINK_REQUIRED when sent by linkedinMemberId alone (qualifying reads the profile by its link), and NOT_ALLOWED for any other manual-add refusal."
+          enum: [INVALID_LINKEDIN_URL, INVALID_LINKEDIN_MEMBER_ID, DELETED, MEMBER, BLOCKLISTED, NO_LINKEDIN, TAG_LIMIT, BELOW_LEAD_BAR, CAPACITY_FULL, NO_ACTIVE_ICP, PROFILE_NOT_FOUND, PROFILE_LINK_REQUIRED, NOT_ALLOWED]
+        message:
+          type: string
+        leadId:
+          type: string
+          nullable: true
+    PushOutcomeSummary:
+      type: object
+      properties:
+        ADDED:
+          type: integer
+        JOINED:
+          type: integer
+        ALREADY_IN_LIST:
+          type: integer
+        REFUSED:
+          type: integer
+        FAILED:
+          type: integer
+    PushLeadListPeopleResponse:
+      type: object
+      required: [data, summary]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PushPersonResult'
+        summary:
+          $ref: '#/components/schemas/PushOutcomeSummary'
+    RemoveLeadListPeopleRequest:
+      type: object
+      required: [people]
+      properties:
+        people:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/PersonRef'
+    RemoveLeadListPeopleResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              linkedinUrl:
+                type: string
+                nullable: true
+              linkedinMemberId:
+                type: string
+                nullable: true
+              leadId:
+                type: string
+                nullable: true
+              outcome:
+                type: string
+                enum: [REMOVED, NOT_IN_LIST]
+    CustomerCampaignList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              status:
+                type: string
+                enum: [ON, OFF, DRAFT]
+              audience:
+                type: string
+                enum: [LISTS, ACTIVE_LEADS, CHOSEN_LEADS]
+              lists:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IdName'
+    OffsetPage:
+      type: object
+      properties:
+        limit:
+          type: integer
+        offset:
+          type: integer
+        total:
+          type: integer
+        hasMore:
+          type: boolean
+    BlocklistPerson:
+      type: object
+      properties:
+        id:
+          type: string
+        linkedinUrl:
+          type: string
+        fullName:
+          type: string
+          nullable: true
+        addedAt:
+          type: string
+          format: date-time
+        addedBy:
+          type: string
+          nullable: true
+    BlocklistPeoplePage:
+      type: object
+      required: [data, page]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlocklistPerson'
+        page:
+          $ref: '#/components/schemas/OffsetPage'
+    BlocklistCompany:
+      type: object
+      properties:
+        id:
+          type: string
+        domain:
+          type: string
+        companyName:
+          type: string
+          nullable: true
+        addedAt:
+          type: string
+          format: date-time
+        addedBy:
+          type: string
+          nullable: true
+    BlocklistCompaniesPage:
+      type: object
+      required: [data, page]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlocklistCompany'
+        page:
+          $ref: '#/components/schemas/OffsetPage'
+    BlocklistPeopleRequest:
+      type: object
+      required: [linkedinUrls]
+      properties:
+        linkedinUrls:
+          type: array
+          minItems: 1
+          maxItems: 300
+          items:
+            type: string
+    BlocklistCompaniesRequest:
+      type: object
+      required: [domains]
+      properties:
+        domains:
+          type: array
+          minItems: 1
+          maxItems: 300
+          items:
+            type: string
+    DoNotContactEntry:
+      type: object
+      required: [kind, value]
+      properties:
+        kind:
+          type: string
+          enum: [EMAIL, LINKEDIN]
+        value:
+          type: string
+    DoNotContactRequest:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 300
+          items:
+            $ref: '#/components/schemas/DoNotContactEntry'
+    DoNotContactPage:
+      type: object
+      required: [data, page]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              kind:
+                type: string
+                enum: [EMAIL, LINKEDIN]
+              value:
+                type: string
+              source:
+                type: string
+              addedAt:
+                type: string
+                format: date-time
+        page:
+          $ref: '#/components/schemas/CursorPage'
+    ExclusionAddResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            description: Echoes the submitted entry (`linkedinUrl` for the people blocklist, `domain` for the company blocklist, `kind` and `value` for do-not-contact) with its outcome.
+            properties:
+              linkedinUrl:
+                type: string
+              domain:
+                type: string
+              kind:
+                type: string
+                enum: [EMAIL, LINKEDIN]
+              value:
+                type: string
+              outcome:
+                type: string
+                enum: [ADDED, ALREADY_EXISTS, INVALID]
+    ExclusionRemoveResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            description: Echoes the submitted entry (`linkedinUrl` for the people blocklist, `domain` for the company blocklist, `kind` and `value` for do-not-contact) with its outcome.
+            properties:
+              linkedinUrl:
+                type: string
+              domain:
+                type: string
+              kind:
+                type: string
+                enum: [EMAIL, LINKEDIN]
+              value:
+                type: string
+              outcome:
+                type: string
+                enum: [REMOVED, NOT_FOUND, INVALID]
     CustomerMeetingsSummary:
       type: object
       properties:
@@ -1850,6 +2782,10 @@ components:
           type: string
           format: uri
           example: https://api.traxy.ai/api/v1/mcp
+        supportsFutureWorkspaces:
+          type: boolean
+          description: The approval may include every workspace the user can access, including ones created or joined later.
+          example: true
     McpConsentScopes:
       type: array
       maxItems: 20
@@ -1872,6 +2808,8 @@ components:
           - sync:read
           - agent:read
           - agent:run
+          - campaigns:write
+          - campaigns:send
           - workspace:read
           - audience_analytics:read
           - audience_analytics:request
@@ -1892,6 +2830,9 @@ components:
           items:
             type: string
             format: uuid
+        includeFutureWorkspaces:
+          type: boolean
+          description: Also return the user's other workspaces that are accessible now; workspaces without MCP access are skipped.
     McpOAuthAuthorizationPermissions:
       type: object
       required: [scopes, workspaces]
@@ -1931,6 +2872,9 @@ components:
               items:
                 type: string
                 format: uuid
+            includeFutureWorkspaces:
+              type: boolean
+              description: Also authorize every workspace the user can access when a request is made, including ones created or joined later.
             scopes:
               allOf:
                 - $ref: '#/components/schemas/McpConsentScopes'
@@ -2216,6 +3160,12 @@ components:
         post:
           type: object
           additionalProperties: true
+          properties:
+            contentExcerpt:
+              type: string
+              nullable: true
+              maxLength: 501
+              description: The first 500 characters of the post's text, whitespace collapsed, ending in … when cut; null when traxy has no text for the post, and always for a comment signal. Lead engagement records carry the same field.
     LeadSignal:
       type: object
       additionalProperties: false
