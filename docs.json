@@ -167,7 +167,8 @@
               "api-reference/overview",
               "api-reference/quickstart",
               "api-reference/authentication",
-              "api-reference/pagination-and-errors"
+              "api-reference/pagination-and-errors",
+              "api-reference/lead-lists-and-exclusions"
             ]
           },
           {
@@ -196,6 +197,35 @@
               "GET /customer/leads/stats",
               "GET /customer/leads/{leadId}",
               "GET /customer/leads/{leadId}/engagements"
+            ]
+          },
+          {
+            "group": "Lead lists and campaigns",
+            "openapi": "api-reference/customer-api-mcp-v1.openapi.yaml",
+            "expanded": false,
+            "pages": [
+              "GET /customer/lists",
+              "POST /customer/lists",
+              "GET /customer/lists/{listId}/people",
+              "POST /customer/lists/{listId}/people",
+              "POST /customer/lists/{listId}/people/remove",
+              "GET /customer/campaigns"
+            ]
+          },
+          {
+            "group": "Blocklist and do-not-contact",
+            "openapi": "api-reference/customer-api-mcp-v1.openapi.yaml",
+            "expanded": false,
+            "pages": [
+              "GET /customer/blocklist/people",
+              "POST /customer/blocklist/people",
+              "POST /customer/blocklist/people/remove",
+              "GET /customer/blocklist/companies",
+              "POST /customer/blocklist/companies",
+              "POST /customer/blocklist/companies/remove",
+              "GET /customer/do-not-contact",
+              "POST /customer/do-not-contact",
+              "POST /customer/do-not-contact/remove"
             ]
           },
           {

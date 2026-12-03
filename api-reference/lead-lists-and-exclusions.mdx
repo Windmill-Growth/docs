@@ -1,0 +1,190 @@
+---
+title: "Lead lists and exclusions"
+description: "Fill the lead lists your campaigns run on, and keep people and companies out of outreach, from your own system."
+---
+
+Use these REST endpoints when your own system decides who a campaign reaches. You can create lead lists, push people into them, read your campaigns, and manage the blocklist and do-not-contact list. All paths are under `https://api.traxy.ai/api/v1/customer`.
+
+Every write acts as the member who created the API key, with that member's role and your workspace plan.
+
+## Create an API key
+
+An admin creates keys in **Integrations** > **API & MCP** > **API keys**. Click **Create key** and select **Manage leads** so the key can write. Reading needs `leads:read`.
+
+| Route | Scope |
+| --- | --- |
+| `GET /lists` | `leads:read` |
+| `POST /lists` | `leads:manage` |
+| `GET /lists/{listId}/people` | `leads:read` |
+| `POST /lists/{listId}/people` | `leads:manage` |
+| `POST /lists/{listId}/people/remove` | `leads:manage` |
+| `GET /campaigns` | `leads:read` |
+| `GET /blocklist/people` | `leads:read` |
+| `POST /blocklist/people` | `leads:manage` |
+| `POST /blocklist/people/remove` | `leads:manage` |
+| `GET /blocklist/companies` | `leads:read` |
+| `POST /blocklist/companies` | `leads:manage` |
+| `POST /blocklist/companies/remove` | `leads:manage` |
+| `GET /do-not-contact` | `leads:read` |
+| `POST /do-not-contact` | `leads:manage` |
+| `POST /do-not-contact/remove` | `leads:manage` |
+
+See [Authentication and scopes](/api-reference/authentication) for how keys work.
+
+Errors use the standard envelope described in [Pagination and errors](/api-reference/pagination-and-errors). A role that may not make the change gets `403 insufficient_capability`. A plan that blocks it gets `402 upgrade_required`. A conflict or an unprocessable request gets `validation_failed`.
+
+## Create a lead list
+
+Send a name of 1 to 40 characters:
+
+```bash
+curl -X POST https://api.traxy.ai/api/v1/customer/lists \
+  -H "Authorization: Bearer trxy_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "Signups" }'
+```
+
+Creating a list is idempotent by name. A new list returns `201` with `created: true`. If a list with that name exists, you get `200` with `created: false` and the existing list.
+
+`GET /lists` returns each list's `id`, `name`, `leadCount`, `createdAt`, and the `campaigns` that run on it.
+
+### Tie the list to a campaign
+
+The API never creates, changes, or launches a campaign, and never ties a list to one. A member does that in the campaign builder: choose the list under **Audience**. With no list selected, the campaign runs on **Active leads**. See [Create a campaign](/campaigns/create).
+
+## Push people into a list
+
+`POST /lists/{listId}/people` takes a `people` array and an optional `qualify` flag. Each person needs `linkedinUrl` or `linkedinMemberId`. You can also send `firstName`, `lastName`, `headline`, `companyName`, `companyUrl`, `position`, `location`, and up to 10 `emails`.
+
+```bash
+curl -X POST https://api.traxy.ai/api/v1/customer/lists/LIST_ID/people \
+  -H "Authorization: Bearer trxy_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "qualify": false,
+    "people": [
+      {
+        "linkedinUrl": "https://www.linkedin.com/in/example",
+        "firstName": "Ada",
+        "lastName": "Lovelace"
+      }
+    ]
+  }'
+```
+
+Choose how new people are added:
+
+| `qualify` | Per call | What happens |
+| --- | --- | --- |
+| `true` (default) | Up to 25 people | Each new person is added like a manual add. traxy scores them against your ICP, they must clear the 50% lead bar, and they use pipeline capacity. |
+| `false` | Up to 100 people | People become imported leads. They are never scored and never use pipeline capacity. |
+
+### Outcomes
+
+The response is `200` either way. It lists one result per person (`linkedinUrl`, `linkedinMemberId`, `outcome`, `reason`, `message`, `leadId`) and a `summary` count per outcome.
+
+| `outcome` | Meaning |
+| --- | --- |
+| `ADDED` | A new lead was created and joined the list. |
+| `JOINED` | An existing lead joined the list. |
+| `ALREADY_IN_LIST` | The person was already in the list. |
+| `REFUSED` | The person was not added. `reason` says why. |
+| `FAILED` | A LinkedIn or scoring step failed on traxy's side. You can push the person again. |
+
+A refusal can have these reasons with either `qualify` value:
+
+| `reason` | Meaning |
+| --- | --- |
+| `INVALID_LINKEDIN_URL` | The LinkedIn URL is not valid. |
+| `INVALID_LINKEDIN_MEMBER_ID` | The LinkedIn member ID is not valid. |
+| `DELETED` | The person is a deleted lead in your workspace. |
+| `MEMBER` | The person is a member of your workspace. |
+| `BLOCKLISTED` | The person is on your blocklist. |
+| `NO_LINKEDIN` | The person had neither a LinkedIn URL nor a member ID. |
+| `TAG_LIMIT` | The lead is already in the maximum number of lists. |
+
+With `qualify: true`, a person can also be refused with:
+
+| `reason` | Meaning |
+| --- | --- |
+| `BELOW_LEAD_BAR` | The person scored below the 50% lead bar. |
+| `CAPACITY_FULL` | Your pipeline capacity is used up. |
+| `NO_ACTIVE_ICP` | Your workspace has no active ICP to score against. |
+| `PROFILE_NOT_FOUND` | traxy could not find the profile. |
+| `PROFILE_LINK_REQUIRED` | You sent only `linkedinMemberId`. Qualifying reads the profile by its link, so send `linkedinUrl`. |
+| `NOT_ALLOWED` | The manual add was refused for another reason. |
+
+### Read and remove people
+
+`GET /lists/{listId}/people` returns the people in a list, up to 100 per page, with cursor pagination. Each row has `leadId`, `linkedinUrl`, `linkedinMemberId`, `fullName`, `headline`, `icpMatchPercent`, `imported`, and `joinedAt`.
+
+`POST /lists/{listId}/people/remove` takes up to 100 people by `linkedinUrl` or `linkedinMemberId`:
+
+```json
+{ "people": [{ "linkedinUrl": "https://www.linkedin.com/in/example" }] }
+```
+
+Each person comes back as `REMOVED` or `NOT_IN_LIST`. The lead stays in your workspace; only its list membership is removed.
+
+## Read campaigns
+
+`GET /campaigns` returns each campaign's `id`, `name`, `status`, `audience`, and `lists`. `status` is `ON`, `OFF`, or `DRAFT`. `audience` is `LISTS`, `ACTIVE_LEADS`, or `CHOSEN_LEADS`. Use it to find which list feeds which campaign.
+
+## Blocklist
+
+A blocklisted person or company is hidden everywhere in your workspace. See [Blocklist](/workspace/blocklist).
+
+**People.** `GET /blocklist/people` accepts `limit` (up to 100), `offset`, and `query`. Rows have `id`, `linkedinUrl`, `fullName`, `addedAt`, and `addedBy`. `POST /blocklist/people` takes up to 300 `linkedinUrls`:
+
+```json
+{ "linkedinUrls": ["https://www.linkedin.com/in/example"] }
+```
+
+Each URL comes back as `ADDED`, `ALREADY_EXISTS`, or `INVALID`. `POST /blocklist/people/remove` takes the same body and returns `REMOVED`, `NOT_FOUND`, or `INVALID`.
+
+**Companies.** The company routes work the same way with `domains`:
+
+```json
+{ "domains": ["example.com"] }
+```
+
+Rows have `id`, `domain`, `companyName`, `addedAt`, and `addedBy`. Adding returns `ADDED` or `ALREADY_EXISTS`; removing returns `REMOVED` or `NOT_FOUND`.
+
+## Do not contact
+
+A person on do-not-contact stays visible but is never contacted. Adding an entry stops their active sequence enrollments. See [Do not contact](/outreach/do-not-contact).
+
+`GET /do-not-contact` uses cursor pagination. Rows have `id`, `kind`, `value`, `source`, and `addedAt`. `kind` is `EMAIL` or `LINKEDIN`.
+
+`POST /do-not-contact` takes up to 300 entries:
+
+```json
+{
+  "entries": [
+    { "kind": "EMAIL", "value": "ada@example.com" },
+    { "kind": "LINKEDIN", "value": "https://www.linkedin.com/in/example" }
+  ]
+}
+```
+
+Each entry comes back as `ADDED`, `ALREADY_EXISTS`, or `INVALID`. `POST /do-not-contact/remove` returns `REMOVED`, `NOT_FOUND`, or `INVALID`.
+
+## Recipes
+
+### Send signups into a connection campaign
+
+1. Create a list once with `POST /lists`, for example `Signups`.
+2. In the campaign builder, choose that list under **Audience** for a connection campaign, and turn the campaign on.
+3. Each time someone signs up or connects, push them with `qualify: false`. They skip ICP scoring and do not use pipeline capacity.
+
+### Run engagement campaigns
+
+- To reach everyone who engaged, run a campaign on **Active leads**.
+- To reach only the engagers your system chooses, run the campaign on a list and push those people into it.
+
+### Keep people out of outreach
+
+- Put your existing customers' company domains on the company blocklist. They are hidden everywhere.
+- Put people in an active CRM conversation on do-not-contact while it lasts. They stay visible and are never contacted. Remove them when the conversation ends.
+
+Lead lists are available over REST only. For every endpoint and schema, see the [API reference](/api-reference/overview).
