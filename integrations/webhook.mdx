@@ -24,9 +24,17 @@ Follow [routing guidance](/integrations/routes) for automatic delivery, manual s
 
 Use the payload samples in the app to map event metadata and available lead, company, contact, and engagement fields. First-delivery and repeat-engagement events have different purposes.
 
+`lead.qualified` and `lead.engaged` events can include `activity`, beside `signal`, with the `type` (`comment`, `reaction`, `repost` or `post`) and `url` of the LinkedIn activity behind the lead. A comment link opens the lead's comment under its post when traxy can link it, otherwise the post. `activity` is `null` when there is no LinkedIn post to link.
+
 Requests include **X-Traxy-Signature** and **X-Traxy-Timestamp**. Follow **Payload & help** to verify signatures with the signing secret. If you rotate that secret, update your receiver before relying on later events.
 
 An existing authentication header stays saved when its edit field is empty. Use the explicit removal action when you want to clear it.
+
+## Send lead replies
+
+Turn on **Lead replied** in **Settings** > **Triggers** to send a `lead.replied` event each time a lead replies to your outreach by email or LinkedIn. The event carries the lead, the reply text, the conversation and its campaign. It is off by default, and turning it on doesn't send earlier replies.
+
+Use **Send test reply** to see the event at the receiver. **Payload & help** shows its format. A reply that is more than a day old when traxy first sees it isn't sent. An event can arrive more than once, so use `event_id` to drop repeats.
 
 ## Handle failures
 

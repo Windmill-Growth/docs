@@ -42,9 +42,13 @@ A scope authorizes a capability; it does not imply that every capability is a RE
 | `sync:read` | Read synchronization and qualification status. |
 | `agent:read` | Read discovery status, capacity, runs, and candidates. |
 | `agent:run` | Run discovery and supported campaign, outreach, inbox, memory, and workspace-setting actions. |
+| `campaigns:write` | Build campaign drafts: create, change, test, and delete a draft, and turn a campaign off. It never launches a campaign. |
+| `campaigns:send` | Run a launched campaign: send a confirmed one-off message, reply and handle inbox conversations, handle lead drafts, and add leads to the campaign. With an API key: send a one-off message, reply in a conversation, and stop a lead's sequences. |
+| `conversations:read` | API keys only: read your senders and the outreach conversations, with their messages, that the key's creator sees in the inbox. |
 | `post_qualification:manage` | Request qualification of a specific post. |
 | `audience_analytics:read` | Read aggregate audience analytics. |
 | `audience_analytics:request` | Request audience discovery. |
+| `leads:generate` | Ask for leads for the workspace's website and read those requests. In limited availability. See [Lead requests](/api-reference/lead-requests). |
 
 Contact enrichment also needs `leads:read` and `leads:contact_read`. Sending a lead to a webhook destination needs `integrations:deliver` and `leads:contact_read`. Creating, changing, or enabling a delivery route or webhook destination can also require `integrations:manage` and `leads:read`. ICP and Signal Brief updates need both `icp:read` and `icp:manage`.
 

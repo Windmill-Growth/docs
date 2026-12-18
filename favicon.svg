@@ -1,19 +1,36 @@
-<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="traxy">
-  <defs>
-    <linearGradient id="traxyGradientIcon" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#B59ADB"/>
-      <stop offset="1" stop-color="#FFA7B3"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="18" fill="#0D0D0D"/>
-  <text
-    x="18"
-    y="44"
-    fill="url(#traxyGradientIcon)"
-    font-family="'Plus Jakarta Sans', 'Manrope', Arial, sans-serif"
-    font-size="34"
-    font-weight="700"
-  >
-    t
-  </text>
+<?xml version='1.0' encoding='utf-8'?>
+<svg role="img" aria-label="traxy" xmlns="http://www.w3.org/2000/svg" width="192.0" height="192.0" viewBox="0 0 192.0 192.0" fill="none"><defs>
+<radialGradient id="paint0_radial_14_2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(38.4 44.16) scale(153.6)">
+<stop stop-color="#FFA7B3" stop-opacity="0.8" />
+<stop offset="0.42" stop-color="#FFA7B3" stop-opacity="0.6" />
+<stop offset="1" stop-color="#FFA7B3" stop-opacity="0" />
+</radialGradient>
+<radialGradient id="paint1_radial_14_2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(76.8 186.24) scale(163.2)">
+<stop stop-color="#6A91FF" stop-opacity="0.92" />
+<stop offset="0.42" stop-color="#6A91FF" stop-opacity="0.69" />
+<stop offset="1" stop-color="#6A91FF" stop-opacity="0" />
+</radialGradient>
+<radialGradient id="paint2_radial_14_2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(140.16 105.6) scale(138.24)">
+<stop stop-color="#B59ADB" stop-opacity="0.8" />
+<stop offset="0.42" stop-color="#B59ADB" stop-opacity="0.6" />
+<stop offset="1" stop-color="#B59ADB" stop-opacity="0" />
+</radialGradient>
+<clipPath id="clip0_14_2">
+<rect width="192" height="192" fill="white" />
+</clipPath>
+</defs>
+<g id="traxy-square-pastel" clip-path="url(#clip0_14_2)">
+<g id="Brand refresh / App icon">
+<rect width="192" height="192" rx="40" fill="white" />
+<rect width="192" height="192" rx="40" fill="url(#paint0_radial_14_2)" fill-opacity="0.84" />
+<rect width="192" height="192" rx="40" fill="url(#paint1_radial_14_2)" fill-opacity="0.84" />
+<rect width="192" height="192" rx="40" fill="url(#paint2_radial_14_2)" fill-opacity="0.84" />
+<g id="Brand refresh / Logo">
+<g id="Original symbol">
+<path d="M79.6143 62.1219C86.5791 62.223 93.536 62.3256 100.467 62.3256C116.47 62.3256 129.443 75.2983 129.443 91.3006C129.443 110.848 130.255 130.599 129.567 150.152C129.515 151.62 127.743 152.309 126.704 151.271L114.484 139.052C114.167 138.735 113.99 138.305 113.99 137.856V91.3006C113.99 83.833 107.935 77.7794 100.467 77.7794H79.6143V62.1219ZM61.9876 61.9305C67.2806 61.9503 72.5779 62.0211 77.8716 62.0973V77.7794H61.9876V61.9305ZM60.2449 61.9264V77.7794H53.9121C53.4638 77.7794 53.0341 77.6009 52.7171 77.284L40.4977 65.065C39.4592 64.0264 40.1487 62.2539 41.6165 62.2021C47.8103 61.9841 54.0241 61.9168 60.2449 61.9264Z" fill="#111111" />
+<path d="M137.867 114.221C138.315 114.221 138.744 114.399 139.061 114.716L151.281 126.935C152.319 127.974 151.63 129.747 150.162 129.798C143.966 130.016 137.751 130.083 131.528 130.074V114.221H137.867ZM129.785 130.069C124.492 130.049 119.195 129.978 113.901 129.902V114.221H129.785V130.069ZM62.2118 41.8479C62.2635 40.3801 64.036 39.6907 65.0747 40.7291L77.2941 52.9486C77.611 53.2655 77.789 53.6953 77.7891 54.1435V100.699C77.7891 108.167 83.8432 114.221 91.3109 114.221H112.159V129.878C105.196 129.776 98.2405 129.674 91.3109 129.674C75.3084 129.674 62.3357 116.702 62.3357 100.699C62.3357 81.1517 61.5238 61.4005 62.2118 41.8479Z" fill="#111111" />
+</g>
+</g>
+</g>
+</g>
 </svg>

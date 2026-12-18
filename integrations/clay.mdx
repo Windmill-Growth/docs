@@ -28,6 +28,12 @@ Requests include **X-Traxy-Signature** and **X-Traxy-Timestamp**. Follow **Paylo
 
 An existing authentication header stays saved when its edit field is empty. Use the explicit removal action when you want to clear it.
 
+## Send lead replies
+
+Turn on **Lead replied** in **Settings** > **Triggers** to send a `lead.replied` event each time a lead replies to your outreach by email or LinkedIn. The event carries the lead, the reply text, the conversation and its campaign. It is off by default, and turning it on doesn't send earlier replies.
+
+Use **Send test reply** to see the event at the receiver. **Payload & help** shows its format. A reply that is more than a day old when traxy first sees it isn't sent. An event can arrive more than once, so use `event_id` to drop repeats.
+
 ## Handle failures
 
 A test sends one immediate request. Lead delivery can retry temporary failures, so make downstream processing safe for repeated events.

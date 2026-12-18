@@ -1,0 +1,217 @@
+---
+title: "Lead requests"
+description: "Let an AI agent sign up with no account, ask traxy for leads, pay per lead and hand the workspace to its user. Agents start at https://docs.traxy.ai/agents/agents.md and https://docs.traxy.ai/agents/auth.md."
+---
+
+Lead requests are in limited availability. The routes answer `404 not_found` until your workspace has access.
+
+An agent can get qualified leads for a company website without a traxy account. It creates an API workspace, asks for leads, and receives each lead with the LinkedIn activity behind it. The user claims the workspace later to open the leads in traxy. All paths are under `https://api.traxy.ai/api/v1`.
+
+Point an agent at [agents.md](/agents/agents.md) and it can follow these steps by itself. [auth.md](/agents/auth.md) describes how an agent registers.
+
+## Pricing
+
+The first 5 leads of each website are free. After that a lead costs $0.30. A request is paid from, in order:
+
+1. The website's free leads.
+2. The workspace's credit, which an x402 payment adds to and which never expires.
+3. A card the user added.
+
+When these don't cover `maxLeads`, the request answers `402` and waits. Nothing runs until it is paid.
+
+## Create a workspace
+
+Get a proof-of-work challenge:
+
+```bash
+curl https://api.traxy.ai/api/v1/agent/signup/challenge
+```
+
+```json
+{
+  "challengeId": "…",
+  "algorithm": "sha256-leading-zero-bits",
+  "salt": "4f1c…",
+  "difficulty": 21,
+  "expiresAt": "2026-12-09T10:10:00.000Z"
+}
+```
+
+Find a `solution` of at most 128 characters so that the SHA-256 digest of `salt + solution` starts with `difficulty` zero bits. That takes about 2 million hashes. Send it with the company website within 10 minutes. A challenge works once. An address gets 60 challenges an hour and its network 300; past that the challenge answers `429 limit_reached`.
+
+```bash
+curl -X POST https://api.traxy.ai/api/v1/agent/signup \
+  -H "Content-Type: application/json" \
+  -d '{"challengeId":"…","solution":"1a2b3","website":"acme.com"}'
+```
+
+```json
+{
+  "workspace": { "id": "…", "domain": "acme.com" },
+  "apiKey": "trxy_live_…",
+  "webhookSigningSecret": "…",
+  "claimUrl": "https://app.traxy.ai/claim/…",
+  "freeLeadsLeft": 5,
+  "nextStep": "Save the API key and webhook signing secret now…"
+}
+```
+
+The API key and the webhook signing secret are shown once. The key has the scopes `leads:generate` and `leads:read`. Add an optional `email` and traxy emails the claim link to it.
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| `400` | `challenge_invalid`, `challenge_expired`, `challenge_used` | Get a new challenge and solve it again. |
+| `400` | `website_invalid`, `validation_failed` | Send the company website, such as `acme.com`. |
+| `429` | `limit_reached` | Too many workspaces were created from your address or network today. |
+| `503` | `signup_disabled` | Creating workspaces is switched off. |
+
+## Ask for leads
+
+```bash
+curl -X POST https://api.traxy.ai/api/v1/customer/lead-requests \
+  -H "Authorization: Bearer trxy_live_…" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: acme-2026-12-09" \
+  -d '{"maxLeads":25,"depth":"auto","callbackUrl":"https://agent.example.com/traxy"}'
+```
+
+| Field | Description |
+| --- | --- |
+| `website` | The company website. Defaults to the workspace's website. Another domain creates a new workspace for it, returned once in `newWorkspace`. |
+| `maxLeads` | 1 to 100. The default is 25. |
+| `depth` | `auto` (the default) searches the leads traxy holds, then live LinkedIn activity. `fast` searches only the leads traxy holds. |
+| `callbackUrl` | Optional. Receives signed callbacks as leads are found and when the request ends. |
+
+The answer is `202` with `{ data, replayed, newWorkspace }`. `data` is the lead request as `GET /customer/lead-requests/{leadRequestId}` returns it. The same `Idempotency-Key` (up to 255 characters) returns the first request with `replayed: true`.
+
+A workspace runs at most 3 requests at once and starts at most 20 a day. A request that has not delivered `maxLeads` after 24 hours ends as `partial`.
+
+## Follow a request
+
+Poll the request, or wait for its callbacks:
+
+```bash
+curl https://api.traxy.ai/api/v1/customer/lead-requests/{leadRequestId} \
+  -H "Authorization: Bearer trxy_live_…"
+```
+
+`status` moves through `queued`, `analyzing_website`, `searching_stored` and `searching_live`, and ends as `completed`, `partial` or `failed`. `nextStep` says what to do next in one sentence. `GET /customer/lead-requests` lists the workspace's requests, newest first, without their leads.
+
+Each lead has:
+
+- `name`, `title`, `company`, `linkedinUrl` and `icpMatch` (0 to 100).
+- `signal`: its `strength` (`direct`, `contextual` or `activity`), `topic` and `whyRelevant`.
+- `activity`: what the person did (`comment`, `reaction`, `repost` or `post`), a `url` that opens it, the person's own `text`, and the `post` it was on. `recentActivity` holds up to 3 more.
+- `paidWith`: `free`, `credit` or `card`.
+
+## Pay for leads
+
+A request the free leads, credit and card don't cover answers `402`:
+
+```json
+{
+  "error": {
+    "code": "payment_required",
+    "message": "20 more leads need payment. The first 5 leads of a website are free, then $0.30 a lead.",
+    "status": 402,
+    "request_id": "…"
+  },
+  "payment": {
+    "amountUsd": "6.00",
+    "leadsToPay": 20,
+    "freeLeadsLeft": 5,
+    "creditLeftUsd": "0.00",
+    "setupUrl": "https://checkout.stripe.com/…"
+  },
+  "leadRequest": { "id": "…" },
+  "newWorkspace": null,
+  "x402Version": 1,
+  "accepts": [{ "scheme": "exact", "network": "base", "maxAmountRequired": "6000000", "…": "…" }]
+}
+```
+
+There are two ways to pay:
+
+- **x402.** Pay in USDC on Base with the `exact` scheme. The `PAYMENT-REQUIRED` header carries the x402 v2 requirements, and the body's `accepts` carries them for v1 clients. Send the same request again with the same `Idempotency-Key` and the signed payment in `PAYMENT-SIGNATURE` (v2) or `X-PAYMENT` (v1). The payment becomes the workspace's credit and the request starts. The receipt comes back in `PAYMENT-RESPONSE`, and in `X-PAYMENT-RESPONSE` for v1.
+- **Card.** Give the user `setupUrl`. Once they add a card, every request waiting on payment starts by itself, and later leads are charged at $0.30 each.
+
+A payment that was used before answers `402 payment_replayed`. When traxy can't tell yet whether a payment settled, it answers `402 payment_pending` and starts nothing.
+
+An agent with a wallet can skip signup. Send `POST /customer/lead-requests` with no `Authorization` header, a `website` and an x402 payment for at least 1 lead. The request runs in that wallet's workspace for the website, created on its first payment and returned once in `newWorkspace`.
+
+## Limits
+
+Every limit answers `429 limit_reached` with a `Retry-After` header and the limit's name:
+
+```json
+{
+  "error": { "code": "limit_reached", "message": "This limit is reached; it resets at 2026-12-10T00:00:00.000Z.", "status": 429, "request_id": "…" },
+  "limit": { "name": "daily_lead_requests", "resetsAt": "2026-12-10T00:00:00.000Z" }
+}
+```
+
+| Name | Limit |
+| --- | --- |
+| `concurrent_lead_requests` | 3 requests running at once per workspace. |
+| `daily_lead_requests` | 20 requests a day per workspace. |
+| `client_address_workspaces` | 5 new workspaces a day per client address. |
+| `network_workspaces` | 20 new workspaces a day per network. |
+| `wallet_workspaces` | 5 new workspaces a day per wallet. |
+| `client_address_challenges` | 60 signup challenges an hour per client address. |
+| `network_challenges` | 300 signup challenges an hour per network. |
+
+## Callbacks
+
+With a `callbackUrl`, traxy sends a `POST` for each event:
+
+| Event | When | `data` |
+| --- | --- | --- |
+| `lead_request.lead_found` | A lead was delivered. | `{ leadRequestId, lead }`, the lead as the request shows it. |
+| `lead_request.completed` | The request delivered `maxLeads`. | `{ leadRequest }` |
+| `lead_request.partial` | The request ended with fewer leads. | `{ leadRequest }` |
+| `lead_request.failed` | traxy could not read the website. | `{ leadRequest }` |
+
+```json
+{
+  "id": "…",
+  "event": "lead_request.completed",
+  "createdAt": "2026-12-09T12:00:00.000Z",
+  "data": {
+    "leadRequest": {
+      "id": "…",
+      "status": "completed",
+      "paymentRequired": false,
+      "website": "acme.com",
+      "domain": "acme.com",
+      "maxLeads": 25,
+      "depth": "auto",
+      "counts": { "stored": 18, "live": 7, "free": 5, "charged": 20 },
+      "createdAt": "2026-12-09T10:00:00.000Z",
+      "startedAt": "2026-12-09T10:00:01.000Z",
+      "endedAt": "2026-12-09T12:00:00.000Z",
+      "endReason": "max_leads",
+      "nextStep": "All 25 leads are ready. Give the user this link to claim the workspace and open them in traxy: https://app.traxy.ai/claim/…"
+    }
+  }
+}
+```
+
+`leadRequest` is the request summary plus `endReason` (`max_leads`, `deadline`, `search_exhausted`, `capacity`, `search_failed`, `website_unreadable` or `ultra_call_ceiling`, when the request used the LinkedIn searches one request may make) and `nextStep`. `id` stays the same on every retry, so use it to drop duplicates.
+
+Each callback is signed with the workspace's webhook signing secret. Check the signature before you trust the body:
+
+1. Read the `X-Traxy-Timestamp` header (Unix seconds) and the `X-Traxy-Signature` header (`v1=<hex>`).
+2. Compute HMAC-SHA256 of `<timestamp>.<raw body>` with the signing secret, as hex.
+3. Compare it with the hex after `v1=` in constant time, and reject old timestamps.
+
+Answer with a `2xx` status. traxy retries a failed callback with backoff, then stops. The callback URL must resolve to a public address, or the request answers `400 callback_url_not_allowed`.
+
+## Hand the workspace to the user
+
+Every response carries the workspace link in `data.workspace`: `claimUrl` while the workspace is unclaimed, `appUrl` once someone claims it. A claim link is valid for 72 hours, and later responses return a fresh one. When the user claims the workspace, the API key keeps working and now acts as them. traxy deletes a workspace nobody claims within 30 days.
+
+## Use MCP
+
+Over [MCP](/api-reference/mcp/tools), `traxy_request_leads` takes the same body as `POST /customer/lead-requests`, plus `idempotencyKey`. `traxy_get_lead_request` takes `leadRequestId` and answers as `GET /customer/lead-requests/{leadRequestId}`. Both need `leads:generate`. A refusal is a tool error with the REST error body, including `payment` and the x402 requirements as `x402`.
+
+A person who isn't signed in to traxy can connect an assistant with **Continue without an account**. They enter the company website, traxy creates an API workspace for it, and the page shows the claim link before it returns to the assistant.

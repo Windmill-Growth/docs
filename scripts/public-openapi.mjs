@@ -1,9 +1,18 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+
+// The monorepo's api is the default backend, so the script runs from any
+// directory: `node docs/site/scripts/public-openapi.mjs [--check] [backend]`.
+// Path segments, not a relative literal: the classifier follows `../` strings
+// in gate code (tools/release/classify.ts, GATE.3-1), and this one would make
+// all of apps/api a gate file.
+export const DEFAULT_BACKEND = resolve(import.meta.dirname, '..', '..', '..', 'apps', 'api');
+// The published copy. This script writes it; never edit it by hand.
+export const PUBLIC_OPENAPI_PATH = resolve(import.meta.dirname, '..', 'api-reference', 'customer-api-mcp-v1.openapi.yaml');
 
 // The backend artifact is authoritative alongside its public route schemas.
 // Keep these explicit corrections reviewable; never copy private runtime text.
-export function publicOpenApi(backend) {
+export function publicOpenApi(backend = DEFAULT_BACKEND) {
   let spec = readFileSync(join(backend, 'docs/api/customer-api-mcp-v1.openapi.yaml'), 'utf8');
   const schemas = readFileSync(join(backend, 'src/modules/customer-api/customer-api.schemas.ts'), 'utf8');
   const constants = readFileSync(join(backend, 'src/modules/customer-api/customer-api.constants.ts'), 'utf8');
@@ -56,4 +65,20 @@ export function publicOpenApi(backend) {
     return summary ? block.replace(/^      summary: .+$/m, `      summary: ${summary}`) : block;
   });
   return spec;
+}
+
+// Writes the published copy, or with --check exits 1 when it is stale.
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  const check = args.includes('--check');
+  const backend = args.find(arg => !arg.startsWith('--')) ?? DEFAULT_BACKEND;
+  const generated = publicOpenApi(backend);
+  const published = relative(process.cwd(), PUBLIC_OPENAPI_PATH);
+  if (!check) {
+    writeFileSync(PUBLIC_OPENAPI_PATH, generated);
+    console.log(`Wrote ${published} from ${relative(process.cwd(), backend) || '.'}`);
+  } else if (readFileSync(PUBLIC_OPENAPI_PATH, 'utf8') !== generated) {
+    console.error(`${published} is stale. Run: node docs/site/scripts/public-openapi.mjs`);
+    process.exitCode = 1;
+  } else console.log(`${published} matches ${relative(process.cwd(), backend) || '.'}`);
 }

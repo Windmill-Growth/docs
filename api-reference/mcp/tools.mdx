@@ -3,17 +3,30 @@ title: "MCP tools"
 description: "Reference the public traxy MCP tool catalog, required scopes, and action requirements."
 ---
 
-The public catalog contains 233 tools before scope and workspace filtering. Use `tools/list` to discover the tools and argument schemas your connection can actually use.
+The public catalog contains 252 tools before scope and workspace filtering. `tools/list` offers a core set for running outbound, plus the tools below that find and call the rest. Every tool you are allowed to use can still be called by name, listed or not.
 
-Each row lists all required scopes. Current workspace roles, product access, and action-specific checks still apply. Seeing a tool in the catalog does not grant permission to use it in every workspace.
+Each row lists all required scopes. A scope in parentheses can stand in for the one before it, so a connection made before that scope existed keeps working. Current workspace roles, product access, and action-specific checks still apply. Seeing a tool in the catalog does not grant permission to use it in every workspace.
 
 Tool names retain `watchlist`, `organization`, and other established names where those are part of the public contract. In the app, watchlist profiles are tracked people or companies, and an organization is a workspace.
+
+## Find and call tools
+
+These tools run with the scopes of the tool they find or call.
+
+| Tool | Purpose | Required scopes |
+| --- | --- | --- |
+| `traxy_find_tools` | Search the full catalog by job or exact name and return each tool's description and input schema. | Those of the tools it returns |
+| `traxy_call_tool` | Call a read or additive tool by name, for a client that calls only listed tools. | Those of the tool it calls |
+| `traxy_call_changing_tool` | Call a tool that changes or removes data by name, after the person asked for that change. | Those of the tool it calls |
+
+While a workspace is still being set up, `tools/list` offers `traxy_get_started` first. Until the workspace has a paid plan, only setup and connection status tools run.
 
 ## Workspace, members, and profile
 
 | Tool | Purpose | Required scopes |
 | --- | --- | --- |
 | `traxy_list_workspaces` | List accessible, authorized workspaces. | `workspace:read` |
+| `traxy_get_started` | Set up a new workspace from the chat, step by step. | `icp:manage`, `icp:read` |
 | `traxy_get_workspace_access` | Read visible access and usage information. | `workspace:read` |
 | `traxy_get_mcp_connection_status` | Read safe connection diagnostics. | `workspace:read` |
 | `traxy_get_workspace_settings` | Read workspace settings. | `workspace:read` |
@@ -88,12 +101,82 @@ Tool names retain `watchlist`, `organization`, and other established names where
 | `traxy_delete_leads` | Delete leads. | `leads:manage`, `leads:read` |
 | `traxy_export_leads` | Export leads to CSV. | `leads:manage` |
 
-## Company research
+### Website visitors
 
-| Tool | Purpose | Required scopes |
-| --- | --- | --- |
-| `traxy_check_company_research` | Request Meta ads and website-traffic research for companies. | `leads:manage` |
-| `traxy_get_company_research` | Get company research. | `leads:read` |
+Ask your assistant “Who visited our website?” On connections that offer
+`traxy_list_website_visitors`, the tool uses `leads:read` to show identified
+people and companies for this billing period, including visitors who didn't
+become leads. LinkedIn links require `leads:contact_read`.
+
+Use `search` for a name or company domain, `kind` for `PERSON` or `COMPANY`,
+and `result` for a status such as `NEW_LEAD` or `COMPANY_ONLY`. Results start
+with the most recent visit. Set `page` from 1 and `limit` up to 25 (10 by
+default). The total reflects your filters. The counts by result cover the
+whole period. Each visitor includes up to 10 pages without query strings
+or fragments.
+
+If identification is off, the script hasn't been seen or you've reached your
+limit, your assistant tells you what to check in **Website visitors**.
+Only a workspace admin can change identification settings in traxy.
+
+### Install Website visitors from your project
+
+If your workspace has setup enabled, open your website project in Claude Code
+or another coding assistant. Connect the main traxy MCP
+(`https://api.traxy.ai/api/v1/mcp`) with `integrations:manage` as a workspace
+admin. The restricted Claude and ChatGPT connections don't include setup.
+
+Try asking your assistant, “Connect this site to traxy Website visitors.
+Check for an existing tracker and show me the workspace, domain and proposed
+changes. Wait for my OK before enabling tracking or editing files. Ask before
+publishing.”
+
+1. Review the domain and monthly allowance from
+   `traxy_preview_website_visitors_setup`. You can stop here without changing
+   anything. If a different domain is connected, check the workspace.
+2. When you approve the workspace and domain, the assistant calls
+   `traxy_enable_website_visitors`. This turns on identification or reuses
+   the existing script. Tracking pauses at your limit. Setup buys no packs.
+3. Let the assistant add the script once to your shared site layout, respecting
+   your consent settings, and run your project checks. You can also ask for
+   the script and install it yourself. Review the changes before publishing.
+4. Once the site is live, ask the assistant to run
+   `traxy_verify_website_visitors`. Only `FOUND` confirms detection. If the
+   check fails, review the published homepage and tag manager before adding
+   another script. A local change alone won't pass this check.
+
+### Connection requests
+
+`traxy_get_lead`, each `traxy_find_leads` row, and each `traxy_list_campaign_leads` row include the lead's LinkedIn connection request:
+
+- `connectionRequestSentAt`: when the request was sent.
+- `connectionAcceptedAt`: when the lead accepted it.
+- `connectionRequestNote`: the note LinkedIn received with the request.
+
+Each field is `null` when there is none. In `traxy_list_campaign_leads`, it is the request that campaign sent. In the other tools, it is the latest request any campaign sent the lead. Requests you send outside a campaign are not included.
+
+The note is `null` when the request went without one. That includes a request LinkedIn sent again without its note, and requests sent before December 5, 2026. When `traxy_find_leads` shortens a large answer, rows keep both times and leave out the note.
+
+### Add people as they are
+
+Ask your assistant to add your own list of LinkedIn profiles as they are, such
+as the people going to an event. On connections where `traxy_add_lead` offers
+`addAsIs`, set `addAsIs` to `true` and pass up to 25 people in `linkedinUrls`.
+Each person can be a URL, or an object with `linkedinUrl` and what you know of
+them: `firstName`, `lastName`, `position`, `companyName`, `companyUrl`,
+`headline` and `location`. Add `listName` to put everyone in a list.
+
+traxy adds them as imported leads, the same way **Import leads** does on the
+Leads page with **Qualify with traxy** unchecked. It doesn't read their
+LinkedIn profiles or score them against your lead criteria, and they don't use
+lead capacity. Campaigns take them whatever their match. Imported leads count
+toward your plan's imported leads, and adding people as they are needs
+campaigns on your plan.
+
+Each person gets an outcome: `ADDED` (a new imported lead), `ALREADY_LEAD`
+(they keep the lead they already have) or `REFUSED` with a reason
+(`DELETED`, `MEMBER`, `BLOCKLISTED`, `NO_LINKEDIN` or `OWN_LEADS_LIMIT`).
+Put the lead IDs into a campaign with `traxy_add_leads_to_campaign`.
 
 ## Discovery and search
 
@@ -105,6 +188,7 @@ Tool names retain `watchlist`, `organization`, and other established names where
 | `traxy_find_company_people` | Find people at a company. | `watchlist:read` |
 | `traxy_get_agent_status` | Read lead-discovery status. | `agent:read` |
 | `traxy_get_pipeline_capacity` | Read workspace pipeline capacity. | `agent:read` |
+| `traxy_get_lead_flow` | Read today's leads against each automation's daily target, and whether each is on pace. | `agent:read` |
 | `traxy_start_agent_run` | Start a confirmed discovery run. | `agent:run` |
 | `traxy_list_agent_runs` | List discovery runs. | `agent:read` |
 | `traxy_get_agent_run` | Get agent run. | `agent:read` |
@@ -116,6 +200,7 @@ Tool names retain `watchlist`, `organization`, and other established names where
 | Tool | Purpose | Required scopes |
 | --- | --- | --- |
 | `traxy_get_active_icp` | Read the active ICP. | `icp:read` |
+| `traxy_create_persona` | Create a persona with a name, color, icon, lead criteria and intent signals after you approve it in chat. | `icp:manage`, `icp:read` |
 | `traxy_update_active_icp` | Update selected active ICP fields. | `icp:manage`, `icp:read` |
 | `traxy_list_icp_revisions` | Read ICP revision history. | `icp:read` |
 | `traxy_get_active_signal_brief` | Read the active Signal Brief. | `icp:read` |
@@ -124,6 +209,8 @@ Tool names retain `watchlist`, `organization`, and other established names where
 | `traxy_get_discovery_agent_settings` | Get discovery Agent settings. | `agent:read` |
 | `traxy_update_discovery_agent_settings` | Update discovery Agent settings. | `agent:run` |
 | `traxy_generate_signal_brief` | Generate the Signal Brief. | `icp:manage`, `icp:read` |
+| `traxy_preview_icp_pool_check` | Count waiting leads that no longer fit the active ICP, without changing anything. | `icp:manage`, `icp:read` |
+| `traxy_apply_icp_pool_check` | Move waiting leads that no longer fit the active ICP to **Done**. | `icp:manage`, `icp:read` |
 | `traxy_list_company_blocklist` | List company blocklist. | `workspace:read` |
 | `traxy_preview_company_blocklist` | Preview company blocklist changes. | `workspace:read` |
 | `traxy_add_company_blocklist` | Add companies to blocklist. | `leads:manage`, `workspace:read` |
@@ -147,7 +234,6 @@ Tool names retain `watchlist`, `organization`, and other established names where
 | `traxy_list_watchlist_profiles` | List tracked people or companies with filtered totals. | `watchlist:read` |
 | `traxy_get_watchlist_profile` | Read one tracked profile. | `watchlist:read` |
 | `traxy_get_watchlist_summary` | Read tracking summary metrics. | `watchlist:read` |
-| `traxy_list_watchlist_recommendations` | Read profile recommendations. | `watchlist:read` |
 | `traxy_discover_profiles` | Discover profiles to track. | `watchlist:read` |
 | `traxy_add_watchlist_profile` | Add a selected LinkedIn profile. | `watchlist:manage` |
 | `traxy_update_watchlist_profile` | Update a tracked profile. | `watchlist:manage` |
@@ -174,19 +260,19 @@ Tool names retain `watchlist`, `organization`, and other established names where
 | `traxy_get_outbound_planner` | Get the campaign plan. | `workspace:read` |
 | `traxy_get_outbound_launch_preview` | Preview the campaign launch. | `workspace:read` |
 | `traxy_inspect_campaign_leads` | Inspect campaign leads. | `workspace:read` |
-| `traxy_probe_campaign_research` | Probe a research source. | `agent:run` |
+| `traxy_probe_campaign_research` | Probe a research source. | `campaigns:write` (or `agent:run`) |
 | `traxy_draft_campaign` | Draft the campaign. | `agent:run` |
-| `traxy_launch_campaign` | Launch the campaign. | `agent:run` |
+| `traxy_launch_campaign` | Launch the campaign. | `agent:run` (or `campaigns:write`) |
 | `traxy_get_lead_comments` | Get a lead's LinkedIn comments. | `workspace:read` |
 | `traxy_test_outbound_plan` | Test the campaign. | `agent:run` |
 | `traxy_approve_outbound_plan` | Approve the campaign. | `agent:run` |
-| `traxy_set_outbound_play_live` | Turn the campaign on or off. | `agent:run` |
+| `traxy_set_outbound_play_live` | Turn the campaign on or off. | `campaigns:write` (or `agent:run`) |
 | `traxy_list_outbound_destinations` | List campaign destinations. | `workspace:read` |
 | `traxy_set_outbound_destination` | Set the campaign destination. | `agent:run`, `integrations:deliver`, `leads:contact_read` |
 | `traxy_set_outbound_delivery_mode` | Set the campaign delivery mode. | `agent:run` |
 | `traxy_get_outbound_performance` | Get campaign performance. | `workspace:read` |
-| `traxy_archive_outbound_campaign` | Remove a campaign. | `agent:run` |
-| `traxy_reorder_outbound_campaigns` | Set campaign priority. | `agent:run` |
+| `traxy_archive_outbound_campaign` | Remove a campaign. | `campaigns:write` (or `agent:run`) |
+| `traxy_reorder_outbound_campaigns` | Set campaign priority. | `campaigns:write` (or `agent:run`) |
 | `traxy_get_outbound_settings` | Get campaign outbound settings. | `workspace:read` |
 | `traxy_set_outbound_sequence_destination` | Set a campaign native sequence destination. | `agent:run` |
 | `traxy_set_outbound_runs_enabled` | Turn campaign outbound runs on or off. | `agent:run` |
@@ -194,40 +280,72 @@ Tool names retain `watchlist`, `organization`, and other established names where
 | `traxy_update_outbound_heyreach` | Update HeyReach campaign settings. | `agent:run` |
 | `traxy_refresh_outbound_heyreach` | Refresh HeyReach campaign status. | `agent:run` |
 
+## Campaigns built by an AI assistant
+
+These tools let an assistant plan a campaign, write each lead's messages, and keep the campaign running. Launching a campaign and picking an A/B test winner stay with a person in traxy.
+
+The ChatGPT connection (`https://api.traxy.ai/api/v1/mcp/chatgpt`) and the Claude connection (`https://api.traxy.ai/api/v1/mcp/claude`) offer a smaller set of these tools. On those connections:
+
+- The review link is `traxy_open_campaign_review`. It returns a link where you review and launch the campaign in the traxy app. It does not launch. `traxy_launch_campaign` is not available there.
+- `traxy_set_outbound_play_live` is not available there. You turn a campaign off in the traxy app.
+- `traxy_update_campaign_draft` changes a draft. A client that calls only listed tools runs that change through `traxy_call_changing_tool`.
+
+The main connection, `https://api.traxy.ai/api/v1/mcp`, still uses `traxy_launch_campaign` and `traxy_set_outbound_play_live` as listed below.
+
+| Tool | Purpose | Required scopes |
+| --- | --- | --- |
+| `traxy_get_guide` | Read the guide to running outbound on traxy from an assistant. | `workspace:read` |
+| `traxy_get_playbook` | Read the workspace playbook that assistants and members share. | `workspace:read` |
+| `traxy_update_playbook` | Change the workspace playbook. | `campaigns:write` (or `agent:run`) |
+| `traxy_get_work_queue` | See everything waiting for you in the workspace. | `workspace:read`, `leads:read` |
+| `traxy_get_campaign_context` | Read the views, leads, and campaigns a new campaign can use. | `workspace:read` |
+| `traxy_build_audience` | Count and sample the leads a campaign would reach from plain targeting. | `leads:read`, `workspace:read` |
+| `traxy_create_campaign_draft` | Create a campaign draft you can open in traxy. | `campaigns:write` (or `agent:run`) |
+| `traxy_update_campaign_draft` | Change a campaign draft. | `campaigns:write` (or `agent:run`) |
+| `traxy_get_campaign_draft` | Read a campaign draft. | `workspace:read` |
+| `traxy_list_campaign_drafts` | List the open campaign drafts you created. | `workspace:read` |
+| `traxy_delete_campaign_draft` | Delete a campaign draft that was never launched. | `campaigns:write` (or `agent:run`) |
+| `traxy_duplicate_campaign` | Copy a campaign or draft into a new draft. | `campaigns:write` (or `agent:run`) |
+| `traxy_update_campaign_brief` | Save a campaign's writing brief. | `campaigns:write` (or `agent:run`) |
+| `traxy_test_campaign` | Test a campaign draft on sample leads. | `campaigns:write` (or `agent:run`) |
+| `traxy_list_campaign_leads` | List a campaign's leads with what you need to write their messages. | `workspace:read`, `leads:read` |
+| `traxy_add_leads_to_campaign` | Add chosen leads to a launched campaign, with their messages. | `campaigns:send` (or `agent:run`) |
+| `traxy_set_lead_messages` | Write or replace the messages of leads already in a campaign. | `campaigns:send` (or `agent:run`) |
+| `traxy_skip_campaign_leads` | Skip campaign leads that fail a rule, with a reason. A lead a person added back in traxy is never skipped again. | `campaigns:send` (or `agent:run`) |
+| `traxy_act_on_campaign_leads` | Pause, resume, or remove leads that already started in a campaign, or mark them replied or meeting booked. | `campaigns:send` (or `agent:run`) |
+| `traxy_list_campaign_approvals` | List the per-lead drafts waiting for approval. | `workspace:read`, `leads:read` |
+| `traxy_rewrite_campaign_approval` | Replace the messages of one draft waiting for approval. | `campaigns:send` (or `agent:run`) |
+| `traxy_decide_campaign_approval` | Approve or skip one draft waiting for approval. | `campaigns:send` (or `agent:run`) |
+| `traxy_pick_ab_winner` | Get the link where a person picks an A/B test winner. | `workspace:read` |
+| `traxy_get_lead_activity` | Read leads' LinkedIn posting activity. | `leads:read` |
+| `traxy_create_photo_upload` | Upload a photo or short video for a LinkedIn message. | `campaigns:send` (or `agent:run`) |
+
 ## Messages, sequences, and senders
 
 | Tool | Purpose | Required scopes |
 | --- | --- | --- |
 | `traxy_list_sequences` | List sequences. | `workspace:read` |
-| `traxy_list_sequence_templates` | List sequence templates. | `workspace:read` |
-| `traxy_get_sequence_template` | Get sequence template. | `workspace:read` |
-| `traxy_create_sequence_template` | Create sequence template. | `agent:run` |
-| `traxy_update_sequence_template` | Update sequence template. | `agent:run` |
-| `traxy_archive_sequence_template` | Archive sequence template. | `agent:run` |
-| `traxy_get_campaign_sequence_templates` | Get campaign sequence templates. | `workspace:read` |
-| `traxy_set_campaign_sequence` | Set campaign sequence. | `agent:run` |
-| `traxy_preview_switch_campaign_sequence` | Preview campaign sequence change. | `workspace:read` |
-| `traxy_switch_campaign_sequence` | Switch campaign sequence. | `agent:run` |
 | `traxy_get_sequence` | Get sequence. | `workspace:read` |
-| `traxy_draft_outreach_message` | Draft a message. | `agent:run` |
+| `traxy_draft_outreach_message` | Draft a message. | `campaigns:send` (or `agent:run`) |
 | `traxy_list_outreach_senders` | List outreach senders. | `workspace:read` |
 | `traxy_get_outreach_status` | Get outreach status. | `workspace:read` |
 | `traxy_preview_outreach_message` | Preview a one-off message. | `workspace:read` |
-| `traxy_send_outreach_message` | Send a one-off message. | `agent:run` |
+| `traxy_send_outreach_message` | Send a one-off message. | `campaigns:send` (or `agent:run`) |
 | `traxy_list_senders` | List senders. | `workspace:read` |
-| `traxy_open_sender_connect` | Open the connect flow. | `agent:run` |
-| `traxy_set_sequence_senders` | Set who sends a sequence. | `agent:run` |
-| `traxy_update_senders` | Change sender accounts. | `agent:run` |
-| `traxy_remove_senders` | Remove sender accounts. | `agent:run` |
+| `traxy_get_sender_connections` | Check whether your LinkedIn senders are connected to a person. | `workspace:read` |
+| `traxy_open_sender_connect` | Open the connect flow. | `campaigns:write` (or `agent:run`) |
+| `traxy_set_sequence_senders` | Set who sends a sequence. | `campaigns:send` (or `agent:run`) |
+| `traxy_update_senders` | Change sender accounts. | `campaigns:send` (or `agent:run`) |
+| `traxy_remove_senders` | Remove sender accounts. | `campaigns:send` (or `agent:run`) |
 
 ## Lead research and drafts
 
 | Tool | Purpose | Required scopes |
 | --- | --- | --- |
-| `traxy_work_on_leads` | Research leads and draft messages. | `agent:run`, `leads:read` |
+| `traxy_work_on_leads` | Research leads and draft messages. | `campaigns:send` (or `agent:run`), `leads:read` |
 | `traxy_get_lead_jobs` | Get lead jobs. | `leads:read` |
-| `traxy_rewrite_lead_message` | Rewrite a lead job's message. | `agent:run` |
-| `traxy_stop_lead_jobs` | Stop lead jobs. | `agent:run` |
+| `traxy_rewrite_lead_message` | Rewrite a lead job's message. | `campaigns:send` (or `agent:run`) |
+| `traxy_stop_lead_jobs` | Stop lead jobs. | `campaigns:send` (or `agent:run`) |
 | `traxy_send_lead_jobs` | Send lead jobs to an integration. | `integrations:deliver`, `leads:contact_read` |
 
 ## Inbox and suppression
@@ -235,21 +353,23 @@ Tool names retain `watchlist`, `organization`, and other established names where
 | Tool | Purpose | Required scopes |
 | --- | --- | --- |
 | `traxy_list_do_not_contact` | List do-not-contact entries. | `workspace:read` |
-| `traxy_add_do_not_contact` | Add do-not-contact entry. | `agent:run`, `workspace:read` |
-| `traxy_remove_do_not_contact` | Remove do-not-contact entry. | `agent:run`, `workspace:read` |
+| `traxy_add_do_not_contact` | Add do-not-contact entry. | `campaigns:write` (or `agent:run`), `workspace:read` |
+| `traxy_remove_do_not_contact` | Remove do-not-contact entry. | `campaigns:write` (or `agent:run`), `workspace:read` |
 | `traxy_list_inbox_conversations` | List inbox conversations. | `workspace:read` |
 | `traxy_get_inbox_conversation` | Read an inbox conversation. | `workspace:read` |
-| `traxy_mark_inbox_conversations` | Mark inbox conversations read or unread. | `agent:run` |
-| `traxy_archive_inbox_conversations` | Archive or unarchive inbox conversations. | `agent:run` |
-| `traxy_pause_inbox_sequence` | Pause a lead sequence from the inbox. | `agent:run` |
-| `traxy_resume_inbox_sequence` | Resume a lead sequence from the inbox. | `agent:run` |
-| `traxy_stop_inbox_sequence` | Stop a lead sequence from the inbox. | `agent:run` |
-| `traxy_unsubscribe_inbox_lead` | Unsubscribe a lead from the inbox. | `agent:run` |
-| `traxy_reply_inbox_conversation` | Reply to an inbox conversation. | `agent:run` |
-| `traxy_react_inbox_message` | React to a LinkedIn inbox message. | `agent:run` |
-| `traxy_remove_sequence_enrollment` | Remove a lead from a sequence. | `agent:run` |
+| `traxy_mark_inbox_conversations` | Mark inbox conversations read or unread. | `campaigns:send` (or `agent:run`) |
+| `traxy_archive_inbox_conversations` | Archive or unarchive inbox conversations. | `campaigns:send` (or `agent:run`) |
+| `traxy_pause_inbox_sequence` | Pause a lead sequence from the inbox. | `campaigns:send` (or `agent:run`) |
+| `traxy_resume_inbox_sequence` | Resume a lead sequence from the inbox. | `campaigns:send` (or `agent:run`) |
+| `traxy_stop_inbox_sequence` | Stop a lead sequence from the inbox. | `campaigns:send` (or `agent:run`) |
+| `traxy_unsubscribe_inbox_lead` | Unsubscribe a lead from the inbox. | `campaigns:send` (or `agent:run`) |
+| `traxy_reply_inbox_conversation` | Reply to an inbox conversation. | `campaigns:send` (or `agent:run`) |
+| `traxy_react_inbox_message` | React to a LinkedIn inbox message. | `campaigns:send` (or `agent:run`) |
+| `traxy_remove_sequence_enrollment` | Remove a lead from a sequence. | `campaigns:send` (or `agent:run`) |
 | `traxy_preview_instagram_contact` | Check an Instagram inbox contact. | `workspace:read` |
-| `traxy_message_instagram_contact` | Message an Instagram contact. | `agent:run` |
+| `traxy_message_instagram_contact` | Message an Instagram contact. | `campaigns:send` (or `agent:run`) |
+
+Each `traxy_list_inbox_conversations` row includes `lastOutboundAt`, when your workspace last wrote to the lead, and `lastInboundAt`, when the lead last replied. A bounce never counts as a reply. Both cover only the threads you can see, and each is `null` when there is none.
 
 ## Billing
 

@@ -1,0 +1,137 @@
+---
+title: "Answer replies from your own system"
+description: "Learn when a lead replies, read the conversation, and reply or stop the lead's sequences from your CRM, Zapier, or n8n."
+---
+
+When a lead replies to your outreach, traxy can tell your system and let it answer. Your system receives a signed `lead.replied` event, reads the conversation through the REST API, and then replies or stops the lead's sequences. No one needs to open traxy.
+
+All paths below are under `https://api.traxy.ai/api/v1/customer`.
+
+## Before you start
+
+1. **Turn on Lead replied.** On your Webhook, Zapier, n8n, or Clay connection in **Integrations**, turn on **Lead replied**. traxy then posts a `lead.replied` event for each new reply by email or LinkedIn. See [Webhook](/integrations/webhook).
+2. **Create an API key.** An admin creates keys in **Integrations** > **API & MCP** > **API keys**. Under **Outreach**, set **Conversations and sending** to **Write**. Read lets the key read conversations (`conversations:read`); Write also lets it send, reply, and stop sequences (`campaigns:send`).
+
+The key acts as the member who created it, with that member's current role. A member's key reads and sends only through the senders that member connected. An admin's key reaches every sender. Each reply and stop is recorded under that member, as if they had done it in the app.
+
+## 1. Receive the event
+
+Each `lead.replied` event names the lead, the conversation, and the sender the lead wrote to:
+
+```json
+{
+  "event_id": "reply_example-message-id",
+  "event_type": "lead.replied",
+  "schema_version": 3,
+  "timestamp": "2026-12-09T10:00:05.000Z",
+  "data": {
+    "lead": { "id": "LEAD_ID", "app_url": "https://app.traxy.ai/leads?leadId=LEAD_ID" },
+    "profile": {
+      "full_name": "Jordan Smith",
+      "headline": "VP of Growth at Vector Labs",
+      "profile_url": "https://www.linkedin.com/in/jordan-smith"
+    },
+    "company": { "name": "Vector Labs", "domain": "vectorlabs.com" },
+    "contact": { "email": "jordan@vectorlabs.com" },
+    "reply": {
+      "conversation_id": "CONVERSATION_ID",
+      "message_id": "example-message-id",
+      "channel": "EMAIL",
+      "sender": {
+        "account_id": "SENDER_ID",
+        "name": "Alex Rivera",
+        "mailbox": "alex@yourcompany.com"
+      },
+      "subject": "Re: Signal-based outbound at Vector Labs",
+      "text": "Thanks for reaching out. Can we talk next week?",
+      "received_at": "2026-12-09T10:00:00.000Z",
+      "inbox_url": "https://app.traxy.ai/inbox?thread=CONVERSATION_ID"
+    },
+    "campaign": { "id": "CAMPAIGN_ID", "name": "Q1 growth leaders" }
+  }
+}
+```
+
+Use these fields:
+
+| Event field | Use it as |
+| --- | --- |
+| `data.reply.conversation_id` | `CONVERSATION_ID` in the read and reply paths |
+| `data.reply.channel` | `channel` of the reply |
+| `data.reply.sender.account_id` | `senderAccountId` of the reply |
+| `event_id` | `operationId` of the reply |
+| `data.lead.id` | `LEAD_ID` in the stop-sequences path |
+
+## 2. Read the conversation
+
+```bash
+curl https://api.traxy.ai/api/v1/customer/conversations/CONVERSATION_ID \
+  -H "Authorization: Bearer trxy_live_..."
+```
+
+The answer has the messages in time order, each with its `direction` (`INBOUND` from the lead, `OUTBOUND` to the lead) and the `text` the inbox shows. It also has the `threads` you can reply in and the lead's latest sequence `enrollment`. Reading never marks the conversation as read in traxy.
+
+To list conversations instead, use `GET /conversations`. You can filter by `view` (`all`, `unresponded`, `unread`, `replied`, or `archived`), `channel`, `campaignId`, or `leadId`.
+
+## 3. Reply
+
+Reply through the sender the lead wrote to. Set `channel` to `data.reply.channel`, `senderAccountId` to `data.reply.sender.account_id`, and `operationId` to `event_id`:
+
+```bash
+curl -X POST https://api.traxy.ai/api/v1/customer/conversations/CONVERSATION_ID/reply \
+  -H "Authorization: Bearer trxy_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "operationId": "reply_example-message-id",
+    "channel": "EMAIL",
+    "senderAccountId": "SENDER_ID",
+    "text": "Great to hear from you. Does Tuesday at 10am work?"
+  }'
+```
+
+The reply is sent while you wait. The answer's `outcome` is `SENT` (with the `messageId`), `NOT_SENT` (with a `reason`, such as `DO_NOT_CONTACT`), or `UNKNOWN`. `UNKNOWN` means the send started but its result was lost; traxy never sends it again.
+
+Use the event's `event_id` as `operationId`. If the same event arrives twice, the second call answers with the first reply's outcome and sends nothing.
+
+To reply in an older thread, add its `threadId` from `threads`. For email, you can set a `subject`; otherwise the reply keeps the thread's subject.
+
+## 4. Or stop the lead's sequences
+
+If the lead should get no more automated steps, stop their sequences with `data.lead.id`:
+
+```bash
+curl -X POST https://api.traxy.ai/api/v1/customer/leads/LEAD_ID/stop-sequences \
+  -H "Authorization: Bearer trxy_live_..."
+```
+
+The answer lists the enrollments it stopped. A lead with none is not an error. Stopping never adds the lead to the do-not-contact list.
+
+## Send a one-off message
+
+To start a conversation instead of answering one, list your senders with `GET /senders` and send with `POST /messages`:
+
+```bash
+curl -X POST https://api.traxy.ai/api/v1/customer/messages \
+  -H "Authorization: Bearer trxy_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "idempotencyKey": "crm-followup-0001",
+    "leadId": "LEAD_ID",
+    "senderId": "SENDER_ID",
+    "action": "EMAIL",
+    "subject": "Following up",
+    "body": "Hi, following up on my last note."
+  }'
+```
+
+`action` is `EMAIL`, `LINKEDIN_MESSAGE`, or `LINKEDIN_CONNECTION_REQUEST` (with an optional note of up to 300 characters). The same checks apply as for a one-off message from the inbox, including do-not-contact, active sequences, and sender limits. A repeat with the same `idempotencyKey` answers the first result and never sends again, even when the two calls arrive at the same moment. The same key with a different message is refused with `validation_failed`.
+
+## Errors
+
+Errors use the standard envelope described in [Pagination and errors](/api-reference/pagination-and-errors):
+
+- A key without the scope gets `insufficient_capability`. So does a key whose member has left the workspace.
+- A workspace without an active plan gets `402 upgrade_required` when sending, replying, or stopping sequences. Reading still works.
+- A conversation, lead, or sender the key's member can't see gets `404 not_found`, the same as an unknown one.
+
+See [Authentication and scopes](/api-reference/authentication) for how keys work.

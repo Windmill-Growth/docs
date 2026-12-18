@@ -88,16 +88,24 @@ if (backend) {
   const documentedTools = [...toolPage.matchAll(/^\| `(traxy_[^`]+)` \|/gm)].map(match => match[1]);
   for (const tool of publicTools) if (!documentedTools.includes(tool)) errors.push(`Public MCP tool missing: ${tool}`);
   for (const tool of documentedTools) if (!publicTools.includes(tool)) errors.push(`Non-public or removed MCP tool documented: ${tool}`);
+  // Scopes column: every required scope in backticks; a scope that can stand in
+  // for the first one goes in parentheses, `campaigns:write` (or `agent:run`).
+  const backticked = text => [...text.matchAll(/`([^`]+)`/g)].map(scope => scope[1]).sort();
   const documentedToolScopes = new Map([...toolPage.matchAll(/^\| `(traxy_[^`]+)` \| [^\n]+? \| ([^\n]+) \|$/gm)]
-    .map(match => [match[1], [...match[2].matchAll(/`([^`]+)`/g)].map(scope => scope[1]).sort()]));
+    .map(match => [match[1], {
+      scopes: backticked(match[2].replace(/\(or [^)]*\)/g, '')),
+      alternativeScopes: backticked([...match[2].matchAll(/\(or ([^)]*)\)/g)].map(group => group[1]).join(' ')),
+    }]));
   for (const tool of catalog) {
-    if (JSON.stringify(documentedToolScopes.get(tool.name)) !== JSON.stringify([...tool.scopes].sort())) {
+    const documented = documentedToolScopes.get(tool.name);
+    if (JSON.stringify(documented?.scopes) !== JSON.stringify([...tool.scopes].sort())
+      || JSON.stringify(documented?.alternativeScopes) !== JSON.stringify([...tool.alternativeScopes].sort())) {
       errors.push(`MCP tool scopes differ: ${tool.name}`);
     }
   }
   if (new Set(documentedTools).size !== documentedTools.length) errors.push('Duplicate MCP tool rows');
   const statedCount = toolPage.match(/catalog contains (\d+) tools/);
-  if (!statedCount || Number(statedCount[1]) !== publicTools.length) errors.push('MCP catalog count is out of date');
+  if (!statedCount || Number(statedCount[1]) !== catalog.filter(tool => !tool.server).length) errors.push('MCP catalog count is out of date');
   const constants = readFileSync(join(backend, 'src/modules/customer-api/customer-api.constants.ts'), 'utf8');
   const scopeBlock = constants.match(/export const CUSTOMER_API_SCOPE = \{([\s\S]*?)\} as const/);
   if (!scopeBlock) throw new Error('Cannot find canonical public scope catalog');

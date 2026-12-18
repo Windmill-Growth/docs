@@ -1,6 +1,13 @@
 # traxy docs
 
-Public, user-facing Mintlify documentation for [docs.traxy.ai](https://docs.traxy.ai).
+Public, user-facing documentation for [docs.traxy.ai](https://docs.traxy.ai).
+
+The source of truth moved here, to `docs/site/` in the traxy monorepo, on
+2026-12-03 (TRA-3713). `Windmill-Growth/docs` is no longer edited. Since
+TRA-3748 the site is not Mintlify: web renders it to static files when its
+image is built (`apps/web/docs-site/`, `npm run build:docs`) and web-prod
+serves it on the docs hosts (`features/traxy/docs-site.feature.yaml`). A
+merged change here is live at the next web release.
 
 ## Documentation audit — November 17, 2026
 
@@ -71,7 +78,7 @@ filtering; `tools/list` remains authoritative for each connection.
 - **Recordings:** historical walkthroughs remain archived and excluded from
   publication until reviewed or replaced.
 - **Publication:** after an authorized push, verify the exact remote commit,
-  Mintlify deployment, changed guides, and generated reference URLs.
+  web release, changed guides, and generated reference URLs.
 
 ## Release checks
 
@@ -84,11 +91,23 @@ filtering; `tools/list` remains authoritative for each connection.
    Report docs publication separately from application deployment.
 5. Review the refund policy with its owner if checkout terms change.
 
-`scripts/public-openapi.mjs` projects the backend artifact into public docs:
+`scripts/public-openapi.mjs` projects the api's artifact
+(`apps/api/docs/api/customer-api-mcp-v1.openapi.yaml`) into public docs:
 lowercase branding, workspace terminology, production server only, public
 origin/rate-limit descriptions, protocol versions, supported engagement types,
 nullable signals, and stable unique summaries for generated endpoint routes.
-Wire field names and paths stay intact.
+Wire field names and paths stay intact. The published copy is generated, never
+edited by hand. From the repository root:
+
+```bash
+node docs/site/scripts/public-openapi.mjs          # write api-reference/customer-api-mcp-v1.openapi.yaml
+node docs/site/scripts/public-openapi.mjs --check  # exit 1 when it is stale
+```
+
+The `public-docs` pull-request check (`tools/release/check-public-docs.ts`)
+fails when the published copy is stale, when a `/customer` or
+`/audience-analytics` route of the api is missing from it, or when an MCP tool
+the server offers is not named in these docs.
 
 ## Structure
 
@@ -100,30 +119,38 @@ Wire field names and paths stay intact.
 
 Old guide URLs redirect directly to their replacement. Historical walkthroughs
 and unavailable feature guides are retained under `drafts/previous-release/`,
-excluded by `.mintignore`; their videos are not represented as current.
+excluded by `.mintignore` and never published; their videos are not represented as current.
 
 ## Preview and validation
 
-Use Node.js 24. The npm scripts pin Mintlify so local checks use the same CLI.
+Use Node.js 24. Run these from `docs/site/`:
 
 ```bash
 npm run check
-node scripts/check-docs.mjs /path/to/trace-backend
-npm run validate
-npm run check:links
-npm run dev
+node scripts/check-docs.mjs ../../apps/api
 ```
 
-The optional backend comparison requires that checkout's dependencies, including
-`tsx`, and its normal environment configuration. Supply required environment
-values through your local shell or Node's `--env-file`; never commit them here.
-The check imports the assembled catalog definitions without constructing services
-or executing tools. It compares OpenAPI, public tool names and scope combinations,
-all scopes, and protocol versions.
+Preview the site from `apps/web` (its dependencies installed):
+
+```bash
+npm run dev:docs     # live reload at http://localhost:3003
+npm run build:docs   # the static site web serves, in public/_docs
+```
+
+`build:docs` fails, naming the file, on a component or Markdown the site does
+not render, an unknown card icon, or a link to a page or heading that does not
+exist (docs-site BUILD.3).
+
+The backend comparison needs `apps/api`'s dependencies (`npm ci` there), including
+`tsx`. It sets inert values for the variables the api's env schema requires, so
+it needs no secrets and connects to nothing. It imports the assembled catalog
+definitions without constructing services or executing tools. It compares
+OpenAPI, public tool names and scope combinations, all scopes, and protocol
+versions.
 
 The base check verifies page metadata, navigation, direct internal links,
 redirect destinations, all public operations, and obvious internal/editor
-references. Mintlify validates MDX and its own configuration and link behavior.
+references. The site build checks MDX, components, icons and links.
 
 November 17 validation: production-backend parity passed for 233 public tools,
 20 scopes, two protocols, and 42 REST operations. Mintlify build validation and
@@ -142,4 +169,4 @@ URLs remain unchanged.
 Follow `AGENTS.md`. Keep public pages free of internal release notes, architecture,
 private data, and unfinished features. Use `traxy`, `workspace`, `member`, and
 `admin`. Keep generated API names intact. Publish only when authorized by the owner.
-The maintainer README and scripts are excluded from Mintlify publication.
+The maintainer README, AGENTS.md, CONTRIBUTING.md and scripts are not published.

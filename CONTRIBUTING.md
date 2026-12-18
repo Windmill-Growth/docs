@@ -12,14 +12,13 @@ Thank you for contributing to the `traxy` docs. This guide explains how to previ
 
 ### Option 2: Local development
 
-1. Fork and clone this repository
-2. Install the Mintlify CLI: `npm i -g mint`
-3. Create a branch for your changes
-4. Make changes
-5. Navigate to the docs directory and run `mint dev`
-6. Preview your changes at `http://localhost:3000`
-7. Run `mint broken-links`
-8. Commit your changes and submit a pull request
+1. Clone the traxy monorepo and create a branch for your changes
+2. Install the web app's dependencies: `npm ci --workspaces=false` in `apps/web`
+3. Run `npm run dev:docs` in `apps/web` and preview at `http://localhost:3003`
+4. Make your changes in `docs/site/`
+5. Run `npm run check` in `docs/site/` and `npm run build:docs` in `apps/web`;
+   the build names any broken link, unknown component or icon
+6. Commit your changes and open a pull request
 
 ## Writing guidelines
 
