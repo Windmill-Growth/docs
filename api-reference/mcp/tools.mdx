@@ -289,6 +289,7 @@ The ChatGPT connection (`https://api.traxy.ai/api/v1/mcp/chatgpt`) and the Claud
 - The review link is `traxy_open_campaign_review`. It returns a link where you review and launch the campaign in the traxy app. It does not launch. `traxy_launch_campaign` is not available there.
 - `traxy_set_outbound_play_live` is not available there. You turn a campaign off in the traxy app.
 - `traxy_update_campaign_draft` changes a draft. A client that calls only listed tools runs that change through `traxy_call_changing_tool`.
+- You can read and change your lead criteria and Signal Brief there too: `traxy_get_active_icp`, `traxy_update_active_icp`, `traxy_list_icp_revisions`, `traxy_preview_icp_pool_check`, `traxy_apply_icp_pool_check`, `traxy_get_active_signal_brief`, `traxy_generate_signal_brief`, `traxy_update_active_signal_brief`, `traxy_list_signal_brief_versions` and, with personas, `traxy_create_persona`. They need the same permissions as on the main connection.
 
 The main connection, `https://api.traxy.ai/api/v1/mcp`, still uses `traxy_launch_campaign` and `traxy_set_outbound_play_live` as listed below.
 
