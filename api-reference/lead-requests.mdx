@@ -9,13 +9,23 @@ An agent can get qualified leads for a company website without a traxy account. 
 
 Point an agent at [agents.md](/agents/agents.md) and it can follow these steps by itself. [auth.md](/agents/auth.md) describes how an agent registers.
 
+## Try it without a key
+
+Send a request with only a website and no `Authorization` header:
+
+```bash
+curl -X POST https://api.traxy.ai/api/v1/customer/lead-requests \
+  -H 'content-type: application/json' \
+  -d '{"website":"acme.com"}'
+```
+
+The API answers `202` with the request. Poll `GET /api/v1/customer/lead-requests/{id}` without a key until it is `completed`, `partial` or `failed`. It returns up to 50 leads from people traxy already knows. The first 50 leads for a website are one shared allowance across API key requests, MCP and keyless requests. The keyless request is available for 7 days and is rate limited to 30 requests an hour per client address.
+
+A keyless response contains the request fields and leads, but not `freeLeadsLeft`, `creditLeftUsd` or `workspace`. Its `nextStep` explains how to get an API key at [agents.md](/agents/agents.md). A key is required for live LinkedIn search, `depth: auto`, more than 50 leads, `callbackUrl`, paid leads and a workspace your user claims. A request whose free stored leads are exhausted ends `partial` with `endReason: free_leads_stored_only`.
+
 ## Pricing
 
-The first 5 leads of each website are free. After that a lead costs $0.30. A request is paid from, in order:
-
-1. The website's free leads.
-2. The workspace's credit, which an x402 payment adds to and which never expires.
-3. A card the user added.
+The first 50 leads of each website are free, once, and shared by API key requests, MCP and keyless requests. Free leads come only from people traxy already knows. After that a lead costs $0.30. Live LinkedIn search runs only for paid leads. A paid request uses the workspace's credit, which an x402 payment adds to and which never expires, or a card the user added.
 
 When these don't cover `maxLeads`, the request answers `402` and waits. Nothing runs until it is paid.
 
@@ -51,7 +61,7 @@ curl -X POST https://api.traxy.ai/api/v1/agent/signup \
   "apiKey": "trxy_live_…",
   "webhookSigningSecret": "…",
   "claimUrl": "https://app.traxy.ai/claim/…",
-  "freeLeadsLeft": 5,
+  "freeLeadsLeft": 50,
   "nextStep": "Save the API key and webhook signing secret now…"
 }
 ```
@@ -82,7 +92,7 @@ curl -X POST https://api.traxy.ai/api/v1/customer/lead-requests \
 | `depth` | `auto` (the default) searches the leads traxy holds, then live LinkedIn activity. `fast` searches only the leads traxy holds. |
 | `callbackUrl` | Optional. Receives signed callbacks as leads are found and when the request ends. |
 
-The answer is `202` with `{ data, replayed, newWorkspace }`. `data` is the lead request as `GET /customer/lead-requests/{leadRequestId}` returns it. The same `Idempotency-Key` (up to 255 characters) returns the first request with `replayed: true`.
+The answer is `202` with `{ data, replayed, newWorkspace }`. `data` is the lead request as `GET /customer/lead-requests/{leadRequestId}` returns it. The same `Idempotency-Key` (up to 255 characters) returns the first request with `replayed: true`. Keyless requests accept `maxLeads` from 1 to 50 and always use stored leads. They do not run live LinkedIn search.
 
 A workspace runs at most 3 requests at once and starts at most 20 a day. A request that has not delivered `maxLeads` after 24 hours ends as `partial`.
 
@@ -112,14 +122,14 @@ A request the free leads, credit and card don't cover answers `402`:
 {
   "error": {
     "code": "payment_required",
-    "message": "20 more leads need payment. The first 5 leads of a website are free, then $0.30 a lead.",
+    "message": "20 more leads need payment. The first 50 leads of a website are free, then $0.30 a lead.",
     "status": 402,
     "request_id": "…"
   },
   "payment": {
     "amountUsd": "6.00",
     "leadsToPay": 20,
-    "freeLeadsLeft": 5,
+    "freeLeadsLeft": 50,
     "creditLeftUsd": "0.00",
     "setupUrl": "https://checkout.stripe.com/…"
   },
@@ -139,6 +149,17 @@ A payment that was used before answers `402 payment_replayed`. When traxy can't 
 
 An agent with a wallet can skip signup. Send `POST /customer/lead-requests` with no `Authorization` header, a `website` and an x402 payment for at least 1 lead. The request runs in that wallet's workspace for the website, created on its first payment and returned once in `newWorkspace`.
 
+## Keyless errors and limits
+
+A keyless refusal includes `signupUrl: "https://docs.traxy.ai/agents.md"` beside `error`.
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `keyless_option_requires_key` | 401 | `depth: auto`, `maxLeads` above 50 or `callbackUrl` needs a key. |
+| `free_leads_used` | 402 | The website's first 50 leads are used. An API key or x402 payment gets more. |
+
+Keyless rate limits answer `429 limit_reached` with the limit's name and `resetsAt`. The hourly limits are `client_address_keyless_requests` and `network_keyless_requests`. The daily limits are `client_address_keyless_searches`, `network_keyless_searches`, `all_clients_keyless_searches` and `all_clients_workspaces`. Daily limits reset at the next UTC midnight.
+
 ## Limits
 
 Every limit answers `429 limit_reached` with a `Retry-After` header and the limit's name:
@@ -157,8 +178,14 @@ Every limit answers `429 limit_reached` with a `Retry-After` header and the limi
 | `client_address_workspaces` | 5 new workspaces a day per client address. |
 | `network_workspaces` | 20 new workspaces a day per network. |
 | `wallet_workspaces` | 5 new workspaces a day per wallet. |
+| `all_clients_workspaces` | 200 unclaimed workspaces a day across all clients. |
 | `client_address_challenges` | 60 signup challenges an hour per client address. |
 | `network_challenges` | 300 signup challenges an hour per network. |
+| `client_address_keyless_requests` | 30 keyless requests an hour per client address. |
+| `network_keyless_requests` | 150 keyless requests an hour per network. |
+| `client_address_keyless_searches` | 5 new keyless searches a day per client address. |
+| `network_keyless_searches` | 20 new keyless searches a day per network. |
+| `all_clients_keyless_searches` | 200 new keyless searches a day across all clients. |
 
 ## Callbacks
 

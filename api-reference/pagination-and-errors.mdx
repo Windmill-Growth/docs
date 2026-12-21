@@ -67,6 +67,18 @@ REST failures use this envelope:
 | `429` | Rate limiting; follow retry guidance. |
 | `503` | Temporary unavailability; follow `Retry-After` when supplied. |
 
+## Keyless lead request errors
+
+A request without an API key can return these codes:
+
+| Code | Status | What to do |
+| --- | --- | --- |
+| `keyless_option_requires_key` | 401 | Add a key for `depth: auto`, more than 50 leads or `callbackUrl`. |
+| `free_leads_used` | 402 | The website's first 50 leads are used. Add a key or pay with x402 for more. |
+| `limit_reached` | 429 | Check `limit.name` and wait for `limit.resetsAt`. Daily limits reset at the next UTC midnight. |
+
+Keyless refusals include top-level `signupUrl: "https://docs.traxy.ai/agents.md"` beside `error`. Keyless limits use `client_address_keyless_requests`, `network_keyless_requests`, `client_address_keyless_searches`, `network_keyless_searches`, `all_clients_keyless_searches` and `all_clients_workspaces`.
+
 ## MCP errors
 
 MCP has three error layers:

@@ -3,7 +3,7 @@ title: "MCP tools"
 description: "Reference the public traxy MCP tool catalog, required scopes, and action requirements."
 ---
 
-The public catalog contains 252 tools before scope and workspace filtering. `tools/list` offers a core set for running outbound, plus the tools below that find and call the rest. Every tool you are allowed to use can still be called by name, listed or not.
+The public catalog contains 251 tools before scope and workspace filtering. `tools/list` offers a core set for running outbound, plus the tools below that find and call the rest. Every tool you are allowed to use can still be called by name, listed or not.
 
 Each row lists all required scopes. A scope in parentheses can stand in for the one before it, so a connection made before that scope existed keeps working. Current workspace roles, product access, and action-specific checks still apply. Seeing a tool in the catalog does not grant permission to use it in every workspace.
 
@@ -119,6 +119,12 @@ If identification is off, the script hasn't been seen or you've reached your
 limit, your assistant tells you what to check in **Website visitors**.
 Only a workspace admin can change identification settings in traxy.
 
+If your workspace shows credits, each person uses two credits and a company
+identified on its own uses one. Repeat visits in the same billing period
+use no additional credits. Check **Settings → Plan → Website visitors** for
+your allowance and any extra usage. Your assistant can help with installation.
+Only a workspace admin can approve spending in traxy.
+
 ### Install Website visitors from your project
 
 If your workspace has setup enabled, open your website project in Claude Code
@@ -200,7 +206,6 @@ Put the lead IDs into a campaign with `traxy_add_leads_to_campaign`.
 | Tool | Purpose | Required scopes |
 | --- | --- | --- |
 | `traxy_get_active_icp` | Read the active ICP. | `icp:read` |
-| `traxy_create_persona` | Create a persona with a name, color, icon, lead criteria and intent signals after you approve it in chat. | `icp:manage`, `icp:read` |
 | `traxy_update_active_icp` | Update selected active ICP fields. | `icp:manage`, `icp:read` |
 | `traxy_list_icp_revisions` | Read ICP revision history. | `icp:read` |
 | `traxy_get_active_signal_brief` | Read the active Signal Brief. | `icp:read` |
@@ -223,6 +228,34 @@ Put the lead IDs into a campaign with `traxy_add_leads_to_campaign`.
 | `traxy_create_tracking_tag` | Create a Tracking tag. | `watchlist:manage`, `watchlist:read` |
 | `traxy_recolor_tracking_tag` | Recolor a Tracking tag. | `watchlist:manage`, `watchlist:read` |
 | `traxy_set_content_calendar_auto_scan` | Set automatic post scanning. | `post_qualification:manage`, `content:read` |
+
+### Work with a particular persona
+
+When your account and workspace have access to Personas, these additional tools are available through `traxy_find_tools`. Reads require `icp:read`. Changes also require `icp:manage`. The active ICP and Signal Brief tools still target the primary profile.
+
+- `traxy_list_personas` returns IDs, names, colors, icons and primary status in tie-breaking order. Use the chosen `id` as `personaId`.
+- `traxy_create_persona` creates a persona with its name, color, icon, lead criteria and intent signals.
+- `traxy_rename_persona` sets a unique name. `traxy_change_persona_appearance` sets the color and icon.
+- `traxy_reorder_personas` changes which persona wins a tie. `traxy_delete_persona` removes one persona. At least one must remain.
+
+Before a change, review the target and proposed values in your chat. After you approve them, the assistant sends `confirm: true`. For a color change, it sends both `color` and `icon`, keeping the current icon if you only asked for a new color. To reorder, it sends every ID exactly once in `personaIds`. If you delete the primary persona, the first remaining one becomes primary.
+
+For lead criteria, read `traxy_get_persona_icp` and include its `revisionId` as `patch.expectedRevisionId` in `traxy_update_persona_icp`. For intent signals, read `traxy_get_persona_signal_brief` and include its `configHash` as `patch.expectedConfigHash` in `traxy_update_persona_signal_brief`. Arrays replace the whole value. Leave unchanged fields out. If a revision or hash is stale, read the same persona again and review the changes before retrying.
+
+For example, after you approve replacing a persona’s job titles, the assistant calls `traxy_update_persona_icp` with a request like this.
+
+```json
+{
+  "personaId": "50000000-0000-4000-8000-000000000002",
+  "confirm": true,
+  "patch": {
+    "expectedRevisionId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "people": { "jobTitles": ["Founder"] }
+  }
+}
+```
+
+With access to the persona list, lead results include `bestMatchPersona` with the winning persona’s ID, name, color and icon. A lead with no match returns `null`. Connections without persona access omit this field.
 
 ## Tracking
 
@@ -289,7 +322,7 @@ The ChatGPT connection (`https://api.traxy.ai/api/v1/mcp/chatgpt`) and the Claud
 - The review link is `traxy_open_campaign_review`. It returns a link where you review and launch the campaign in the traxy app. It does not launch. `traxy_launch_campaign` is not available there.
 - `traxy_set_outbound_play_live` is not available there. You turn a campaign off in the traxy app.
 - `traxy_update_campaign_draft` changes a draft. A client that calls only listed tools runs that change through `traxy_call_changing_tool`.
-- You can read and change your lead criteria and Signal Brief there too: `traxy_get_active_icp`, `traxy_update_active_icp`, `traxy_list_icp_revisions`, `traxy_preview_icp_pool_check`, `traxy_apply_icp_pool_check`, `traxy_get_active_signal_brief`, `traxy_generate_signal_brief`, `traxy_update_active_signal_brief`, `traxy_list_signal_brief_versions` and, with personas, `traxy_create_persona`. They need the same permissions as on the main connection.
+- You can read and change your lead criteria and Signal Brief there too: `traxy_get_active_icp`, `traxy_update_active_icp`, `traxy_list_icp_revisions`, `traxy_preview_icp_pool_check`, `traxy_apply_icp_pool_check`, `traxy_get_active_signal_brief`, `traxy_generate_signal_brief`, `traxy_update_active_signal_brief`, `traxy_list_signal_brief_versions` and, where enabled, the [persona tools](#work-with-a-particular-persona). They need the same permissions as on the main connection.
 
 The main connection, `https://api.traxy.ai/api/v1/mcp`, still uses `traxy_launch_campaign` and `traxy_set_outbound_play_live` as listed below.
 

@@ -17,15 +17,30 @@ The REST API uses API keys and has no metadata document. Its contract is https:/
 ## 2. Pick a method
 
 - Your user already has a traxy account: connect over MCP with OAuth and let them sign in, or ask them for an API key from **Integrations**.
-- No account, and you call HTTP APIs: register anonymously with proof of work (step 3a).
-- No account, and you have a wallet: pay with x402 and the payment registers you (step 3b).
-- No account, and your client speaks MCP: start OAuth, and the user picks **Continue without an account** (step 3c).
+- No account, and you call HTTP APIs: try a keyless lead request first (step 3a).
+- No account, and you need live LinkedIn search, paid leads, callbacks or a claimable workspace: register anonymously with proof of work (step 3b).
+- No account, and you have a wallet: pay with x402 and the payment registers you (step 3c).
+- No account, and your client speaks MCP: start OAuth, and the user picks **Continue without an account** (step 3d).
 
-Every anonymous method creates an unclaimed API workspace for one company website. Its credential has the scopes `leads:generate` and `leads:read`.
+Proof of work, x402 and MCP without an account create an unclaimed API workspace for one company website. A keyless lead request creates no claimable workspace. Workspace credentials have the scopes `leads:generate` and `leads:read`.
 
 ## 3. Register
 
-### 3a. Anonymous, with proof of work
+### 3a. Keyless lead request
+
+Send a request with only a website and no `Authorization` header:
+
+```bash
+curl -X POST https://api.traxy.ai/api/v1/customer/lead-requests \
+  -H 'content-type: application/json' \
+  -d '{"website":"acme.com"}'
+```
+
+The `202` answer contains the request. Poll `GET /api/v1/customer/lead-requests/{id}` without a key until it is `completed`, `partial` or `failed`. It returns up to 50 leads from people traxy already knows. The first 50 leads per website are one shared allowance across keyless requests, API key requests and MCP. A keyless response has no `freeLeadsLeft`, `creditLeftUsd` or `workspace`. Its `nextStep` links to this guide.
+
+A key is required for live LinkedIn search, `depth: auto`, more than 50 leads, `callbackUrl`, paid leads and a workspace your user claims. Use `npx -y traxy-ai leads request acme.com --anonymous --agent` for the same flow.
+
+### 3b. Anonymous, with proof of work
 
 ```http
 GET /api/v1/agent/signup/challenge HTTP/1.1
@@ -52,18 +67,18 @@ Content-Type: application/json
   "apiKey": "trxy_live_<…>",
   "webhookSigningSecret": "<secret>",
   "claimUrl": "https://app.traxy.ai/claim/<token>",
-  "freeLeadsLeft": 5,
+  "freeLeadsLeft": 50,
   "nextStep": "<what to do next>"
 }
 ```
 
 `apiKey` and `webhookSigningSecret` are shown once. With `email`, traxy emails the claim link to that address.
 
-### 3b. Anonymous, with an x402 payment
+### 3c. Anonymous, with an x402 payment
 
 Send `POST /api/v1/customer/lead-requests` with no `Authorization` header, a `website`, and an x402 payment (USDC on Base, `exact` scheme) for at least 1 lead in `PAYMENT-SIGNATURE` or `X-PAYMENT`. The first payment from a wallet for a website creates the workspace. The `202` answer returns its `apiKey`, `webhookSigningSecret` and `claimUrl` once in `newWorkspace`. Later payments from the same wallet for the same website use that workspace.
 
-### 3c. MCP OAuth without an account
+### 3d. MCP OAuth without an account
 
 Start the MCP OAuth flow as usual (dynamic client registration, then `GET /api/v1/mcp/oauth/authorize`). A user who isn't signed in sees **Continue without an account**, enters the company website, and sees the claim link before the page returns to your client. Exchange the code at the token endpoint as usual.
 
@@ -95,11 +110,14 @@ Send the API key on every REST request. Refresh an MCP access token with its OAu
 | `website_invalid` | 400 | signup, lead requests | Send the company website, such as `acme.com`. |
 | `validation_failed` | 400 | every route | Fix the request body. |
 | `invalid_api_key` | 401 | REST routes | Send a valid key, or an x402 payment for a keyless request. |
+| `keyless_option_requires_key` | 401 | keyless lead requests | Add an API key for `depth: auto`, more than 50 leads or `callbackUrl`. |
+| `free_leads_used` | 402 | keyless lead requests | The website's first 50 leads are used. Add an API key or pay with x402 for more. |
+| `limit_reached` | 429 | keyless lead requests | Wait until the named limit resets. Daily limits reset at the next UTC midnight. |
 | `payment_required` | 402 | `POST /customer/lead-requests` | Pay with x402 or give the user `payment.setupUrl`. |
 | `limit_reached` | 429 | signup, lead requests, MCP without an account | Wait until `limit.resetsAt` (also `Retry-After`). |
 | `signup_disabled` | 503 | signup, MCP without an account, a request that creates a workspace | Registration is switched off. Ask the user to sign up at traxy. |
 
-All errors use `{ "error": { "code", "message", "status", "request_id" } }`.
+Keyless refusals also carry top-level `signupUrl: "https://docs.traxy.ai/agents.md"` beside `error`. All errors use `{ "error": { "code", "message", "status", "request_id" } }`.
 
 ## Revocation
 

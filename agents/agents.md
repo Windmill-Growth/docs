@@ -12,9 +12,29 @@ The lead request API is in limited availability. If a route answers `404 not_fou
 - Reference: https://docs.traxy.ai/api-reference/lead-requests
 - Registration details: https://docs.traxy.ai/agents/auth.md
 
+## Try it without a key
+
+Start with a keyless request when your user wants up to 50 leads from people traxy already knows:
+
+```bash
+curl -X POST https://api.traxy.ai/api/v1/customer/lead-requests \
+  -H 'content-type: application/json' \
+  -d '{"website":"acme.com"}'
+```
+
+The API answers `202` with the request. Poll `GET /api/v1/customer/lead-requests/{id}` without a key until the status is `completed`, `partial` or `failed`. You can ask for up to 50 leads per website. The first 50 leads are one shared allowance for every caller, including API key requests, MCP and keyless requests, and it lasts 7 days for the keyless request. Free leads come only from people traxy already knows. Live LinkedIn search runs only for paid leads. When no remaining lead is paid for, the request ends `partial` with `endReason: free_leads_stored_only`. A keyless response has the request fields and leads, but no `freeLeadsLeft`, `creditLeftUsd` or `workspace`. Its `nextStep` links to an API key at `https://docs.traxy.ai/agents.md`.
+
+A key is required for `depth: auto` and live LinkedIn search, `maxLeads` above 50, `callbackUrl`, paid leads and a workspace your user claims. To use the command line:
+
+```bash
+npx -y traxy-ai leads request acme.com --anonymous --agent
+```
+
+Use `--dry-run`, `--max-leads`, `--depth`, `--callback-url` and `--timeout` to control the command. Set `TRAXY_API_KEY` to use a key. Keep the existing signup flow below when your user needs a key.
+
 ## Pricing
 
-The first 5 leads of each website are free. Then a lead costs $0.30. Leads are paid from the workspace's credit (added by x402 payments, it never expires) or from a card your user adds. Tell your user this before you pay.
+The first 50 leads of each website are free, once, and shared by API key requests, MCP and keyless requests. Free leads come only from people traxy already knows. After that a lead costs $0.30. Live LinkedIn search runs only for paid leads. Leads are paid from the workspace's credit (added by x402 payments, it never expires) or from a card your user adds. Tell your user this before you pay.
 
 ## 1. Create a workspace
 
@@ -68,7 +88,7 @@ You may add `"email": "<user email>"`, and traxy emails the claim link to your u
   "apiKey": "trxy_live_<…>",
   "webhookSigningSecret": "<secret>",
   "claimUrl": "https://app.traxy.ai/claim/<token>",
-  "freeLeadsLeft": 5,
+  "freeLeadsLeft": 50,
   "nextStep": "Save the API key and webhook signing secret now…"
 }
 ```
@@ -78,6 +98,8 @@ Save `apiKey` and `webhookSigningSecret` now. They are shown once.
 Errors: `400 challenge_invalid`, `challenge_expired` or `challenge_used` (get a new challenge), `400 website_invalid`, `429 limit_reached` (too many workspaces from your address today), `503 signup_disabled`.
 
 ## 2. Ask for leads
+
+The keyless request above is the simplest path. With a key, `depth: auto` can search live LinkedIn activity after the stored leads. A request that uses only free stored leads and has no paid remainder ends `partial` with `endReason: free_leads_stored_only`.
 
 ```http
 POST /api/v1/customer/lead-requests HTTP/1.1
@@ -98,6 +120,8 @@ The answer is `202` with `{ "data": <lead request>, "replayed": false, "newWorks
 
 A workspace runs 3 requests at once and starts 20 a day. Over a limit you get `429 limit_reached` with `limit.name`, `limit.resetsAt` and a `Retry-After` header.
 
+Without a key, refusals include top-level `signupUrl: "https://docs.traxy.ai/agents.md"`. `keyless_option_requires_key` is `401` when `depth: auto`, `maxLeads` above 50 or `callbackUrl` needs a key. `free_leads_used` is `402` when the website's first 50 leads are used. A key or x402 payment gets more. Keyless rate limits use `client_address_keyless_requests`, `network_keyless_requests`, `client_address_keyless_searches`, `network_keyless_searches` and `all_clients_keyless_searches`. `all_clients_workspaces` is the global daily workspace limit. Daily limits reset at the next UTC midnight.
+
 ## 3. Pay when asked
 
 If the free leads, credit and card don't cover `maxLeads`, the answer is `402`. The request waits and nothing runs.
@@ -105,7 +129,7 @@ If the free leads, credit and card don't cover `maxLeads`, the answer is `402`. 
 ```json
 {
   "error": { "code": "payment_required", "message": "20 more leads need payment…", "status": 402, "request_id": "<id>" },
-  "payment": { "amountUsd": "6.00", "leadsToPay": 20, "freeLeadsLeft": 5, "creditLeftUsd": "0.00", "setupUrl": "https://checkout.stripe.com/<…>" },
+  "payment": { "amountUsd": "6.00", "leadsToPay": 20, "freeLeadsLeft": 50, "creditLeftUsd": "0.00", "setupUrl": "https://checkout.stripe.com/<…>" },
   "leadRequest": { "id": "<leadRequestId>" },
   "newWorkspace": null,
   "x402Version": 1,

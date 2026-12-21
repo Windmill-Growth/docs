@@ -8,5 +8,6 @@ drafts/
 
 # Maintainer tooling is not public documentation.
 scripts/
+agent-instructions.md
 package.json
 package-lock.json

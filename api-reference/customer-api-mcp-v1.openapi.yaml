@@ -1949,7 +1949,7 @@ paths:
       tags: [Lead requests]
       summary: Create an API workspace with a solved challenge.
       description: |
-        Limited availability. Creates an unclaimed API workspace for the company website and returns its API key (scopes `leads:generate` and `leads:read`), its webhook signing secret and the link the user opens to claim it. The key and secret are shown once. The first 5 leads of a website are free, then $0.30 a lead. Workspaces created from one client address or network each day are limited.
+        Limited availability. Creates an unclaimed API workspace for the company website and returns its API key (scopes `leads:generate` and `leads:read`), its webhook signing secret and the link the user opens to claim it. The key and secret are shown once. The first 50 leads of a website are free once, shared by keyless requests, API key requests and MCP, and come only from people traxy already holds. Workspaces created from one client address or network each day are limited.
       security: []
       requestBody:
         required: true
@@ -1979,7 +1979,7 @@ paths:
       tags: [Lead requests]
       summary: Request leads for a company website.
       description: |
-        Limited availability. Starts a search for people showing buying signals for the website's ICP. Answers 202 at once. Poll `GET /customer/lead-requests/{leadRequestId}` or receive callbacks at `callbackUrl`. Without `website` the key workspace's website is used. A website of another domain creates a new API workspace for it, returned once in `newWorkspace`. The first 5 leads of a website are free, then $0.30 a lead, paid from the workspace's credit or its card. When they don't cover `maxLeads` the answer is 402, the request waits, and nothing runs until it is paid: send the same request again with the same `Idempotency-Key` and an x402 payment, or give the user `payment.setupUrl` to add a card, after which the request starts by itself. Without an API key the route takes a request that carries an x402 payment (`PAYMENT-SIGNATURE` or `X-PAYMENT`) and a `website`. It runs in the paying wallet's workspace for that website, created on its first payment. A workspace runs at most 3 requests at once and 20 a day.
+        Limited availability. Starts a search for people showing buying signals for the website's ICP. Answers 202 at once. Poll `GET /customer/lead-requests/{leadRequestId}` or receive callbacks at `callbackUrl`. Without `website` the key workspace's website is used. A website of another domain creates a new API workspace for it, returned once in `newWorkspace`. The first 50 leads of a website are free once, shared by keyless requests, API key requests and MCP, and come only from people traxy already holds. Live LinkedIn search runs only for paid leads. When they don't cover `maxLeads` the answer is 402, the request waits, and nothing runs until it is paid: send the same request again with the same `Idempotency-Key` and an x402 payment, or give the user `payment.setupUrl` to add a card, after which the request starts by itself. Without an API key and without an x402 payment, send only `website` and optional `maxLeads` from 1 to 50 for a keyless request. It answers 202 with a keyless lead request that omits `freeLeadsLeft`, `creditLeftUsd` and `workspace`. A keyless request never runs live LinkedIn search. A key is required for `depth: auto`, more than 50 leads and `callbackUrl`.
       security:
         - CustomerApiKey: [leads:generate]
         - {}
@@ -2029,9 +2029,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: '`keyless_option_requires_key` when no key is sent with `depth: auto`, `maxLeads` above 50 or `callbackUrl`. The response carries top-level `signupUrl`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeylessOptionRequiresKeyError'
         '402':
-          $ref: '#/components/responses/LeadRequestPaymentRequired'
+          description: '`free_leads_used` when a no-key request has used the website''s first 50 leads. The response carries top-level `signupUrl`.'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/LeadRequestPaymentRequiredError'
+                  - $ref: '#/components/schemas/FreeLeadsUsedError'
         '403':
           description: '`insufficient_capability`: the key lacks `leads:generate`, or its workspace is not an API workspace.'
           content:
@@ -2072,9 +2082,10 @@ paths:
     get:
       tags: [Lead requests]
       summary: Get a lead request with its leads.
-      description: Limited availability. The request's status, its leads with the activity behind each, the balance left and the next step. Another workspace's request is `not_found`.
+      description: Limited availability. The request's status, its leads with the activity behind each, the balance left and the next step. A keyless request can be read without an API key for 7 days and omits `freeLeadsLeft`, `creditLeftUsd` and `workspace`. Another workspace's request is `not_found`.
       security:
         - CustomerApiKey: [leads:generate]
+        - {}
       parameters:
         - name: leadRequestId
           in: path
@@ -2092,11 +2103,17 @@ paths:
                 required: [data]
                 properties:
                   data:
-                    $ref: '#/components/schemas/LeadRequest'
+                    oneOf:
+                      - $ref: '#/components/schemas/LeadRequest'
+                      - $ref: '#/components/schemas/KeylessLeadRequest'
         '400':
           $ref: '#/components/responses/ValidationFailed'
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: '`invalid_api_key` for a missing or invalid key. A keyless refusal carries top-level `signupUrl`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '403':
           $ref: '#/components/responses/InsufficientCapability'
         '404':
@@ -3828,6 +3845,10 @@ components:
               example: 401
             request_id:
               type: string
+        signupUrl:
+          type: string
+          format: uri
+          description: Keyless refusals point to the guide for getting an API key.
     WorkspaceAccess:
       type: object
       required:
@@ -4378,7 +4399,9 @@ components:
       required: [data, replayed, newWorkspace]
       properties:
         data:
-          $ref: '#/components/schemas/LeadRequest'
+          oneOf:
+            - $ref: '#/components/schemas/LeadRequest'
+            - $ref: '#/components/schemas/KeylessLeadRequest'
         replayed:
           type: boolean
         newWorkspace:
@@ -4440,6 +4463,35 @@ components:
             $ref: '#/components/schemas/LeadRequestSummary'
         page:
           $ref: '#/components/schemas/CursorPage'
+    KeylessLeadRequest:
+      description: A keyless request omits balance and workspace fields. Its nextStep points to an API key.
+      allOf:
+        - $ref: '#/components/schemas/LeadRequestSummary'
+        - type: object
+          required: [callbackUrl, criteria, leads, nextStep, deadlineAt]
+          properties:
+            callbackUrl:
+              type: string
+              nullable: true
+            criteria:
+              type: object
+              nullable: true
+              description: The ICP traxy searches with.
+              properties:
+                summary:
+                  type: string
+                  nullable: true
+            leads:
+              type: array
+              items:
+                $ref: '#/components/schemas/LeadRequestLead'
+            nextStep:
+              type: string
+              description: How to get an API key for more leads.
+            deadlineAt:
+              type: string
+              format: date-time
+              nullable: true
     LeadRequest:
       allOf:
         - $ref: '#/components/schemas/LeadRequestSummary'
@@ -4567,6 +4619,17 @@ components:
               type: string
               nullable: true
               description: The post's opening text, at most 500 characters.
+    KeylessOptionRequiresKeyError:
+      allOf:
+        - $ref: '#/components/schemas/ErrorEnvelope'
+        - type: object
+          description: A no-key request used an option that needs an API key.
+    FreeLeadsUsedError:
+      allOf:
+        - $ref: '#/components/schemas/ErrorEnvelope'
+        - type: object
+          description: A website's first 50 free leads were already used.
+
     LimitReachedError:
       allOf:
         - $ref: '#/components/schemas/ErrorEnvelope'
@@ -4579,7 +4642,7 @@ components:
               properties:
                 name:
                   type: string
-                  enum: [concurrent_lead_requests, daily_lead_requests, client_address_workspaces, network_workspaces, wallet_workspaces, client_address_challenges, network_challenges]
+                  enum: [concurrent_lead_requests, daily_lead_requests, client_address_workspaces, network_workspaces, wallet_workspaces, client_address_challenges, network_challenges, all_clients_workspaces, client_address_keyless_requests, network_keyless_requests, client_address_keyless_searches, network_keyless_searches, all_clients_keyless_searches]
                 resetsAt:
                   type: string
                   format: date-time
